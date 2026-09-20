@@ -43,4 +43,4 @@ For functions, the methods depend on their volatility. ``VOLATILE`` functions al
 
 .. important::
 
-  Whenever you add or remove tables or views, or modify a view's INSTEAD OF TRIGGERS on the database, you must refresh PostgREST's schema cache for OPTIONS requests to work properly. See the section :ref:`schema_reloading`.
+  Whenever you add or remove tables or views, or modify a view's `INSTEAD OF` triggers on the database, you must refresh PostgREST's schema cache for OPTIONS requests to work properly. See the section :ref:`schema_reloading`.

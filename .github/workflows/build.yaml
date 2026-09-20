@@ -50,7 +50,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Nix Environment
-        uses: ./.github/actions/setup-nix
+        uses: $/.github/actions/setup-nix
         with:
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
 
@@ -86,7 +86,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Nix Environment
-        uses: ./.github/actions/setup-nix
+        uses: $/.github/actions/setup-nix
         with:
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
       - name: Install nix-build-uncached
@@ -135,13 +135,13 @@ jobs:
           stack-no-global: true
           stack-setup-ghc: true
       - name: Cache .stack
-        uses: ./.github/actions/cache-on-main
+        uses: $/.github/actions/cache-on-main
         with:
           path: ${{ matrix.cache-path }}
           prefix: stack
           suffix: ${{ hashFiles('postgrest.cabal', 'stack.yaml.lock') }}
       - name: Cache .stack-work
-        uses: ./.github/actions/cache-on-main
+        uses: $/.github/actions/cache-on-main
         with:
           path: .stack-work
           save-prs: true
@@ -179,7 +179,7 @@ jobs:
         with:
           ghc-version: ${{ matrix.ghc }}
       - name: Cache .cabal
-        uses: ./.github/actions/cache-on-main
+        uses: $/.github/actions/cache-on-main
         with:
           path: |
             ~/.cabal/packages
@@ -187,7 +187,7 @@ jobs:
           prefix: cabal-${{ matrix.ghc }}-${{ hashFiles('cabal.project.freeze') }}
           suffix: ${{ hashFiles('postgrest.cabal', 'cabal.project') }}
       - name: Cache dist-newstyle
-        uses: ./.github/actions/cache-on-main
+        uses: $/.github/actions/cache-on-main
         with:
           path: dist-newstyle
           save-prs: true

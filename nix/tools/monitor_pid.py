@@ -3,6 +3,7 @@ import argparse
 import csv
 import sys
 import time
+
 import psutil
 
 KEY = "Elapsed seconds"
