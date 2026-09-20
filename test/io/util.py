@@ -1,8 +1,9 @@
 import re
-import threading
-import jwt
 import subprocess
-from datetime import datetime, timedelta, timezone
+import threading
+from datetime import UTC, datetime, timedelta
+
+import jwt
 
 
 class Thread(threading.Thread):
@@ -10,16 +11,16 @@ class Thread(threading.Thread):
 
     def __init__(self, *args, **kwargs):
         self._exception = None
-        super(Thread, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def run(self):
         try:
-            super(Thread, self).run()
-        except Exception as e:
+            super().run()
+        except Exception as e:  # noqa: BLE001
             self._exception = e
 
     def join(self):
-        super(Thread, self).join()
+        super().join()
         if self._exception is not None:
             raise self._exception
 
@@ -58,7 +59,7 @@ def jwtauthheader(claim, secret):
 
 
 def relativeSeconds(sec):
-    return int((datetime.now(timezone.utc) + timedelta(seconds=sec)).timestamp())
+    return int((datetime.now(UTC) + timedelta(seconds=sec)).timestamp())
 
 
 def parse_server_timings_header(header):
