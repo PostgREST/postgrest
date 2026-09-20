@@ -152,6 +152,7 @@ requester's
 RESTful
 RLS
 RPC
+RS
 RSA
 RTS
 safeupdate
@@ -196,8 +197,10 @@ urls
 variadic
 verifier
 versioning
+view's
 Vondra
 Vue
+Warp's
 webapp
 webhooks
 websearch
