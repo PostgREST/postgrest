@@ -139,8 +139,8 @@ If you have a table-valued function returning the same table type, the handler c
 
   # binary output
 
-Overriding a Builtin Handler
-============================
+Overriding a Built-in Handler
+=============================
 
 Let's override the existing ``text/csv`` handler for the table to provide a more complex CSV output.
 It'll include a `Byte order mark (BOM) <https://en.wikipedia.org/wiki/Byte_order_mark>`_ plus a ``Content-Disposition`` header to set a name for the downloaded file.
