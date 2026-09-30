@@ -246,12 +246,51 @@ main = do
           )
         opensTwoConnections l = length (filter matchNewConnectionObservation l) == 2
       observationsList `shouldSatisfy` opensTwoConnections
+    it "Replaces idle connections the server closed" $
+      withPool defaultPoolSettings{poolSize = 1} (connectionString <> " user=postgres") $ \admin -> do
+        (taggedConnectionSettings, appName) <- tagConnection connectionString
+        withPool defaultPoolSettings{poolSize = 2} taggedConnectionSettings $ \pool -> do
+          use pool selectOneSession `shouldReturn` Right 1
+          -- the server closes the idle connection, as when it shuts down
+          use admin (terminateSession appName) `shouldReturn` Right 1
+          threadDelay 100_000 -- 0.1s
+          use pool selectOneSession `shouldReturn` Right 1
+    it "Doesn't keep connections a server error left broken" $
+      withPool defaultPoolSettings{poolSize = 1} (connectionString <> " user=postgres") $ \admin -> do
+        (taggedConnectionSettings, appName) <- tagConnection connectionString
+        seen <- newMVar []
+        let config =
+              Config.settings
+                [ Config.size 1,
+                  Config.staticConnectionSettings [Connection.Setting.connection taggedConnectionSettings],
+                  Config.observationHandler $ \observation -> modifyMVar_ seen (pure . (observation :))
+                ]
+        bracket (acquire config) release $ \pool -> do
+          withAsync (use pool $ Session.sql "SELECT pg_sleep(2)") $ \sleeper -> do
+            threadDelay 300_000 -- 0.3s
+            -- the server terminates the connection during the session
+            use admin (terminateSession appName) `shouldReturn` Right 1
+            wait sleeper >>= (`shouldSatisfy` isLeft)
+          -- the connection is closed instead of returned to the pool
+          latest <- take 1 <$> readMVar seen
+          latest `shouldSatisfy` \case
+            [ConnectionObservation _ (TerminatedConnectionStatus _)] -> True
+            _ -> False
+          use pool selectOneSession `shouldReturn` Right 1
 
 tagConnection :: Text -> IO (Text, Text)
 tagConnection connectionString = do
   tag <- Random.uniformWord32 Random.globalStdGen
   let appName = "hasql-pool-test-" <> show tag
   return (connectionString <> " application_name=" <> Text.pack appName, Text.pack appName)
+
+terminateSession :: Text -> Session.Session Int64
+terminateSession appName = do
+  Session.statement appName statement
+  where
+    statement = Statement.Statement "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE application_name = $1" encoder decoder True
+    encoder = Encoders.param (Encoders.nonNullable Encoders.text)
+    decoder = Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.int8))
 
 selectOneSession :: Session.Session Int64
 selectOneSession =

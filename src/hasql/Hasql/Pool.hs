@@ -23,6 +23,7 @@ import Hasql.Pool.Prelude hiding (timeout)
 
 import Hasql.Connection qualified as Connection
 import Hasql.Connection.Setting qualified as Connection.Setting
+import Hasql.LibPq14 qualified as LibPQ
 import Hasql.Pool.Config.Config qualified as Config
 import Hasql.Session qualified as Session
 
@@ -268,8 +269,15 @@ use Pool{..} sess =
           Connection.release (entryConnection entry)
           poolObserver (ConnectionObservation (entryId entry) (TerminatedConnectionStatus IdlenessConnectionTerminationReason))
           acquireNewConnection
-        else do
-          pure $ Right $ entry{entryUseTimeNSec = now}
+        else
+          checkConnection (entryConnection entry) >>= \case
+            Nothing -> pure $ Right $ entry{entryUseTimeNSec = now}
+            -- the server closed the connection meanwhile, e.g. when it shut
+            -- down: replace it instead of failing the session on it
+            Just details -> do
+              Connection.release (entryConnection entry)
+              poolObserver (ConnectionObservation (entryId entry) (TerminatedConnectionStatus (NetworkErrorConnectionTerminationReason (fmap (Text.decodeUtf8With Text.lenientDecode) details))))
+              acquireNewConnection
 
     runSessionOnSlot slot@Slot{slotEntry = entry} = do
       poolObserver (ConnectionObservation (entryId entry) InUseConnectionStatus)
@@ -284,7 +292,12 @@ use Pool{..} sess =
           case err of
             Session.QueryError _ _ (Session.ClientError details) -> closeOnClientError slot details
             Session.PipelineError (Session.ClientError details) -> closeOnClientError slot details
-            _ -> markSlot slot $ ReturnConnection $ SessionFailedConnectionReadyForUseReason err
+            -- a server error can leave the connection broken too, e.g. the
+            -- error the server sends before closing it when it shuts down
+            _ ->
+              checkConnection (entryConnection entry) >>= \case
+                Just details -> closeOnClientError slot details
+                Nothing -> markSlot slot $ ReturnConnection $ SessionFailedConnectionReadyForUseReason err
           pure $ Left $ SessionUsageError err
         Right (Right res) -> do
           markSlot slot $ ReturnConnection SessionSucceededConnectionReadyForUseReason
@@ -315,6 +328,19 @@ use Pool{..} sess =
             observeTermination $ fromMaybe ReleaseConnectionTerminationReason reason
       where
         observeTermination = poolObserver . ConnectionObservation (entryId entry) . TerminatedConnectionStatus
+
+-- | Nothing if the connection is still usable, or the error that broke it.
+-- Reads what the server sent meanwhile without waiting, e.g. the error it
+-- sends before closing a connection when it shuts down: libpq marks the
+-- connection as bad when it reads the close. It stops reading after getting
+-- data, so it reads twice, for the data and for the close after it.
+checkConnection :: Connection -> IO (Maybe (Maybe ByteString))
+checkConnection connection =
+  Connection.withLibPQConnection connection $ \pqConnection -> do
+    replicateM_ 2 $ LibPQ.consumeInput pqConnection
+    LibPQ.status pqConnection >>= \case
+      LibPQ.ConnectionOk -> pure Nothing
+      _ -> Just <$> LibPQ.errorMessage pqConnection
 
 -- | Union over all errors that 'use' can result in.
 data UsageError
