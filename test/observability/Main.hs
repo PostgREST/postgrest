@@ -18,7 +18,7 @@ import PostgREST.SchemaCache (querySchemaCache)
 import Hasql.Pool qualified as P
 import Hasql.Pool.Config qualified as P
 import Hasql.Transaction.Sessions qualified as HT
-import Observation.JwtCache qualified
+import Observation.JwtCacheSpec qualified
 import Observation.MetricsSpec qualified
 import Observation.SchemaCacheSpec qualified
 import PostgREST.AppState qualified as AppState
@@ -66,7 +66,7 @@ main = do
   -- Run all test modules
   hspec $ do
     before (initApp baseSchemaCache testCfgJwtCache) $
-      describe "Observation.JwtCacheObs" Observation.JwtCache.spec
+      describe "Observation.JwtCacheSpec" Observation.JwtCacheSpec.spec
     before (initApp baseSchemaCache testCfg) $
       describe "Feature.MetricsSpec" Observation.MetricsSpec.spec
     before (initApp baseSchemaCache testCfg) $
