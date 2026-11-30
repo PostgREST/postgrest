@@ -49,7 +49,7 @@ import PostgREST.Catalog.Identifiers
   , QualifiedIdentifier (..)
   , Schema
   )
-import PostgREST.Config (AppConfig (..), OpenAPIMode (..), dumpDbCount)
+import PostgREST.Config (AppConfig (..), DBCount (..), OpenAPIMode (..))
 import PostgREST.Config.PgVersion (PgVersion, timezoneGucInvalid)
 import PostgREST.Error (ApiRequestError (..), RangeError (..))
 import PostgREST.MediaType (MediaType (..))
@@ -170,7 +170,11 @@ userApiRequest conf prefs req reqBody pgVer = do
 userPreferences :: AppConfig -> Request -> Preferences.Preferences
 userPreferences conf req = Preferences.fromHeaders (configDbTxAllowOverride conf) buildAllowedCountPrefer $ requestHeaders req
   where
-    buildAllowedCountPrefer = T.encodeUtf8 . ("count=" <>) . dumpDbCount <$> configDbCountAllowed conf
+    buildAllowedCountPrefer = mapMaybe configToPreferCount (configDbCountAllowed conf)
+    configToPreferCount = \case
+      DBCountExact -> Just Preferences.ExactCount
+      DBCountEstimated -> Just Preferences.EstimatedCount
+      DBCountPlanned -> Just Preferences.PlannedCount
 
 -- | Obtains the Bearer Auth
 userBearerAuth :: Request -> Maybe ByteString

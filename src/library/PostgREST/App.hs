@@ -237,14 +237,17 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
 
   let
     warnings = Plan.legacyWarnings plan
-    legacyWarnMsg = "Embedded resource was referenced by relation name even though it has an alias. This is deprecated and will stop working in a future release."
-    legacyWarnHint = let replacement (relName, alias) = "`" <> relName <> "` to `" <> alias <> "`" in T.intercalate ", " (replacement <$> warnings)
     shouldShowWarnings = configUrlUseLegacyTargetNames && not (null warnings)
-
-  liftIO $
-    when shouldShowWarnings $
-      observer $
-        LegacyTargetNameWarningObs (legacyWarnMsg, legacyWarnHint) vMethod (vPath <> Wai.rawQueryString req) -- TODO maybe store rawQueryString in RequestValues for consistency
+    maybeLegacyWarning =
+      if shouldShowWarnings then
+        Just
+          ( "Embedded resource was referenced by relation name even though it has an alias. This is deprecated and will stop working in a future release.",
+            let replacement (relName, alias) = "`" <> relName <> "` to `" <> alias <> "`" in T.intercalate ", " (replacement <$> warnings)
+          )
+      else
+        Nothing
+    observeWarning legacyWarning = observer $ LegacyTargetNameWarningObs legacyWarning vMethod (vPath <> Wai.rawQueryString req) -- TODO maybe store rawQueryString in RequestValues for consistency
+  traverse_ (liftIO . observeWarning) maybeLegacyWarning
   let
     mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
     tx = MainTx.mainTx mainQ conf authResult apiReq plan sCache
@@ -272,13 +275,19 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
     liftIO $ obsQuery status'
     liftEither response
 
-  let warnHdrMsgs = if shouldShowWarnings then Just (legacyWarnMsg, legacyWarnHint) else Nothing
-
-  return $ toWaiResponse warnHdrMsgs resp
+  let
+    varyHeaderIfNotPresent = [varyHeader | not $ varyHeaderPresent (Response.pgrstHeaders resp)]
+    additionalHeaders = varyHeaderIfNotPresent <> legacyWarningHeaders maybeLegacyWarning
+    responseWithAllHeaders = addHeaders additionalHeaders resp
+  return $ toWaiResponse responseWithAllHeaders
   where
-    toWaiResponse :: Maybe (Text, Text) -> Response.PgrstResponse -> Wai.Response
-    toWaiResponse warnMsgs (Response.PgrstResponse st hdrs bod) =
-      Wai.responseLBS st (hdrs ++ warningHeaders warnMsgs ++ [varyHeader | not $ varyHeaderPresent hdrs]) bod
+    addHeaders :: [HTTP.Header] -> Response.PgrstResponse -> Response.PgrstResponse
+    addHeaders headers (Response.PgrstResponse st hdrs bod) =
+      Response.PgrstResponse st (hdrs ++ headers) bod
+
+    toWaiResponse :: Response.PgrstResponse -> Wai.Response
+    toWaiResponse (Response.PgrstResponse st hdrs bod) =
+      Wai.responseLBS st hdrs bod
 
     varyHeader :: HTTP.Header
     varyHeader = (hVary, "Accept, Prefer, Range")
@@ -286,14 +295,15 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
     varyHeaderPresent :: [HTTP.Header] -> Bool
     varyHeaderPresent = any (\(h, _v) -> h == hVary)
 
-    warningHeaders :: Maybe (Text, Text) -> [HTTP.Header]
-    warningHeaders Nothing = []
-    warningHeaders (Just (msg, hint)) =
-      let
-        warnMsg = msg <> " Update " <> hint <> " in query string filters, orders or limits."
-        pgrstVer = "PostgRESTv" <> BS.filter (/= ' ') prettyVersion
-      in
-        [(hWarning, "299 " <> pgrstVer <> " \"" <> encodeUtf8 warnMsg <> "\"")]
+    legacyWarningHeaders :: Maybe (Text, Text) -> [HTTP.Header]
+    legacyWarningHeaders Nothing = []
+    legacyWarningHeaders (Just (msg, hint)) = warningHeader $ Just (msg, "Update " <> hint <> " in query string filters, orders or limits.")
+
+    warningHeader :: Maybe (Text, Text) -> [HTTP.Header]
+    warningHeader Nothing = []
+    warningHeader (Just (msg, hint)) =
+      let pgrstVer = "PostgRESTv" <> BS.filter (/= ' ') prettyVersion
+      in  [(hWarning, "299 " <> pgrstVer <> " \"" <> encodeUtf8 (msg <> " " <> hint) <> "\"")]
 
 traceHeaderMiddleware :: AppState -> Wai.Middleware
 traceHeaderMiddleware appState app req respond = do
