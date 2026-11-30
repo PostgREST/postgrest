@@ -29,8 +29,8 @@ All notable changes to this project will be documented in this file. From versio
 - JWT verification now uses the `botan` C++ library by @steve-chavez in #5403
   + If you build from source you'll need to ensure `botan` is present as a dependency.
   + Static builds work as usual, they include the `botan` library.
-- The `Prefer` header values `count=enabled` and `count=estimated` are disabled by default by @laurenceisla in #2777
-  + To use them, add the options to the config, e.g. `db-count-allowed = exact, enabled, estimated`.
+- The `Prefer` header values `count=planned` and `count=estimated` are disabled by default by @laurenceisla in #2777
+  + To use them, add the options to the config, e.g. `db-count-allowed = exact, planned, estimated`.
 
 ## [16.6] - 2026-11-16
 
