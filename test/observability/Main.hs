@@ -20,6 +20,7 @@ import Hasql.Pool.Config qualified as P
 import Hasql.Transaction.Sessions qualified as HT
 import Observation.JwtCacheSpec qualified
 import Observation.MetricsSpec qualified
+import Observation.PoolSpec qualified
 import Observation.SchemaCacheSpec qualified
 import PostgREST.AppState qualified as AppState
 import PostgREST.Logger qualified as Logger
@@ -69,6 +70,8 @@ main = do
       describe "Observation.JwtCacheSpec" Observation.JwtCacheSpec.spec
     before (initApp baseSchemaCache testCfg) $
       describe "Observation.MetricsSpec" Observation.MetricsSpec.spec
+    before (initApp baseSchemaCache testCfg) $
+      describe "Observation.PoolSpec" Observation.PoolSpec.spec
     before (initApp baseSchemaCache testCfg) $
       describe "Observation.SchemaCacheSpec" Observation.SchemaCacheSpec.spec
   where
