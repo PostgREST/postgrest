@@ -116,20 +116,21 @@ spec = describe "Server started with metrics enabled" $ do
         [ expectHistogramSatisfy @"poolWaitTimeSeconds" (>)
         ]
       $ do
-        let poolSize = configDbPoolSize testCfg
-        signal <- newEmptyMVar
-        let holdForSignal = hold appState signal
+        holdPoolSlots
+          appState
+          ( \holdSlot releaseSlots -> do
+              let poolSize = configDbPoolSize testCfg
+              -- exhaust the pool
+              replicateM_ poolSize holdSlot
+              replicateM_ poolSize $ waitFor (1 * sec) "InUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ SQL.InUseConnectionStatus)) <- pure x]
 
-        -- exhaust the pool
-        replicateM_ poolSize $ forkIO holdForSignal
-        replicateM_ poolSize $ waitFor (1 * sec) "InUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ SQL.InUseConnectionStatus)) <- pure x]
+              -- request one more connection so we have contention to observe ConnectionWaitCompletedStatus
+              holdSlot
+              waitFor (1 * sec) "PoolRequest" $ \x -> [o | o@(HasqlPoolObs SQL.PoolRequest) <- pure x]
 
-        -- request one more connection so we have contention to observe ConnectionWaitCompletedStatus
-        void $ forkIO holdForSignal
-        waitFor (1 * sec) "PoolRequest" $ \x -> [o | o@(HasqlPoolObs SQL.PoolRequest) <- pure x]
-
-        putMVar signal ()
-        waitFor (1 * sec) "ConnectionWaitCompletedStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionWaitCompletedStatus _)) <- pure x]
+              releaseSlots
+              waitFor (1 * sec) "ConnectionWaitCompletedStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionWaitCompletedStatus _)) <- pure x]
+          )
 
   it "Should decrement poolWaiting gauge as soon as connection is acquired (before executing session)" $ do
     SpecState{specAppState = appState, specMetrics = MetricsState{metricsModule = MetricsModule{moduleSamples = metrics}}, specObsChan} <- getState
@@ -139,15 +140,18 @@ spec = describe "Server started with metrics enabled" $ do
         [ expectGaugeFromSampleGroups "pgrst_db_pool_waiting" (+ 0)
         ]
       $ do
-        signal <- newEmptyMVar
-        let waitFor = waitForObs specObsChan
-        void $ forkIO $ hold appState signal
-        waitFor (1 * sec) "PoolRequest" $ \x -> [o | o@(HasqlPoolObs SQL.PoolRequest) <- pure x]
+        holdPoolSlots
+          appState
+          ( \holdSlot releaseSlots -> do
+              let waitFor = waitForObs specObsChan
+              holdSlot
+              waitFor (1 * sec) "PoolRequest" $ \x -> [o | o@(HasqlPoolObs SQL.PoolRequest) <- pure x]
 
-        waitFor (1 * sec) "PoolRequestFullfilled" $ \x -> [o | o@(HasqlPoolObs SQL.PoolRequestFullfilled) <- pure x]
+              waitFor (1 * sec) "PoolRequestFullfilled" $ \x -> [o | o@(HasqlPoolObs SQL.PoolRequestFullfilled) <- pure x]
 
-        putMVar signal ()
-        waitFor (1 * sec) "ReadyForUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ (SQL.ReadyForUseConnectionStatus _))) <- pure x]
+              releaseSlots
+              waitFor (1 * sec) "ReadyForUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ (SQL.ReadyForUseConnectionStatus _))) <- pure x]
+          )
 
   it "Should decrement poolWaiting gauge even when the thread times out" $ do
     SpecState{specAppState = appState, specMetrics = MetricsState{metricsModule = MetricsModule{moduleSamples = metrics}}, specObsChan} <- getState
@@ -157,24 +161,26 @@ spec = describe "Server started with metrics enabled" $ do
         [ expectGaugeFromSampleGroups "pgrst_db_pool_waiting" (+ 0)
         ]
       $ do
-        signal <- newEmptyMVar
-        let
-          waitFor = waitForObs specObsChan
-          poolSize = configDbPoolSize testCfg
-          poolAcquisitionTimeout = configDbPoolAcquisitionTimeout testCfg
-          holdForSignal = hold appState signal
+        holdPoolSlots
+          appState
+          ( \holdSlot releaseSlots -> do
+              let
+                waitFor = waitForObs specObsChan
+                poolSize = configDbPoolSize testCfg
+                poolAcquisitionTimeout = configDbPoolAcquisitionTimeout testCfg
 
-        -- exhaust the pool
-        replicateM_ poolSize $ forkIO holdForSignal
-        replicateM_ poolSize $ waitFor (1 * sec) "InUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ SQL.InUseConnectionStatus)) <- pure x]
+              -- exhaust the pool
+              replicateM_ poolSize holdSlot
+              replicateM_ poolSize $ waitFor (1 * sec) "InUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ SQL.InUseConnectionStatus)) <- pure x]
 
-        -- request one more connection so we have a connection timing out
-        void $ forkIO holdForSignal
-        waitFor (1 * sec) "PoolRequest" $ \x -> [o | o@(HasqlPoolObs SQL.PoolRequest) <- pure x]
+              -- request one more connection so we have a connection timing out
+              holdSlot
+              waitFor (1 * sec) "PoolRequest" $ \x -> [o | o@(HasqlPoolObs SQL.PoolRequest) <- pure x]
 
-        waitFor ((1 + poolAcquisitionTimeout) * sec) "PoolRequestFullfilled" $ \x -> [o | o@(HasqlPoolObs SQL.PoolRequestFullfilled) <- pure x]
-        putMVar signal ()
-        waitFor (1 * sec) "ReadyForUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ (SQL.ReadyForUseConnectionStatus _))) <- pure x]
+              waitFor ((1 + poolAcquisitionTimeout) * sec) "PoolRequestFullfilled" $ \x -> [o | o@(HasqlPoolObs SQL.PoolRequestFullfilled) <- pure x]
+              releaseSlots
+              waitFor (1 * sec) "ReadyForUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ (SQL.ReadyForUseConnectionStatus _))) <- pure x]
+          )
 
   -- The test verifies we properly count in use connections
   -- The idea is to fork a worker thread that
@@ -194,25 +200,27 @@ spec = describe "Server started with metrics enabled" $ do
           inUseConnections (+ 0)
         ]
       $ do
-        signal <- newEmptyMVar
-        -- make sure waiting thread is signaled
-        (`finally` tryPutMVar signal ())
-          $
-          -- expecting one more connection in use
-          checkState'
-            metrics
-            [ inUseConnections (+ 1)
-            ]
-          $ do
-            -- start a thread hanging on a single connection until signaled
-            void $ forkIO $ void $ AppState.usePool appState $ liftIO (readMVar signal)
-            -- main thread waits for ConnectionObservation with InUseConnectionStatus
-            -- after which used connections count should be incremented
-            waitFor (1 * sec) "InUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ SQL.InUseConnectionStatus)) <- pure x]
+        holdPoolSlots
+          appState
+          ( \holdSlot releaseSlots -> do
+              -- make sure waiting thread is signaled
+              (`finally` releaseSlots)
+                $
+                -- expecting one more connection in use
+                checkState'
+                  metrics
+                  [ inUseConnections (+ 1)
+                  ]
+                $ do
+                  -- start a thread hanging on a single connection until signaled
+                  holdSlot
+                  -- main thread waits for ConnectionObservation with InUseConnectionStatus
+                  -- after which used connections count should be incremented
+                  waitFor (1 * sec) "InUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ SQL.InUseConnectionStatus)) <- pure x]
 
-        -- hanging thread was signaled and should return the connection
-        waitFor (1 * sec) "ReadyForUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ (SQL.ReadyForUseConnectionStatus _))) <- pure x]
-
+              -- hanging thread was signaled and should return the connection
+              waitFor (1 * sec) "ReadyForUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ (SQL.ReadyForUseConnectionStatus _))) <- pure x]
+          )
   it "Should track in use connections correctly after session exception" $ do
     SpecState{specAppState = appState, specMetrics = MetricsState{poolMetrics = metrics}, specObsChan} <- getState
     let waitFor = waitForObs specObsChan
@@ -227,7 +235,13 @@ spec = describe "Server started with metrics enabled" $ do
         void $ forkIO $ void $ try @SomeException $ AppState.usePool appState $ throwIO TestError
         waitFor (1 * sec) "InUseConnectionStatus" $ \x -> [o | o@(HasqlPoolObs (SQL.ConnectionObservation _ (SQL.TerminatedConnectionStatus _))) <- pure x]
   where
-    hold appState signal = void $ AppState.usePool appState $ liftIO $ readMVar signal
+    holdPoolSlots appState act = do
+      signal <- newEmptyMVar
+      let
+        holdSlot = hold appState signal
+        releaseSlots = putMVar signal ()
+      act holdSlot releaseSlots
+    hold appState signal = void $ forkIO $ void $ AppState.usePool appState $ liftIO $ readMVar signal
     -- prometheus-client api to handle vectors is convoluted
     schemaCacheLoads label =
       expectField @"schemaCacheLoads" $
