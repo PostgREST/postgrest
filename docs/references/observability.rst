@@ -45,7 +45,9 @@ For diagnostic information about the server itself, PostgREST logs to ``stderr``
 
 .. note::
 
-  Logs are based on the ``log-level`` setting. See :ref:`log-level`.
+  * Logs are based on the ``log-level`` setting. See :ref:`log-level`.
+
+  * PostgreSQL ``NOTICE`` and ``WARNING`` messages (e.g. from ``RAISE``) are suppressed on the client side and not printed to PostgREST's logs. Use the :ref:`database_logs` to see these messages.
 
 .. _sql_query_logs:
 
@@ -75,6 +77,8 @@ This will be logged by PostgREST:
 
 Schema cache queries are logged only at the ``info`` and ``debug`` levels.
 
+.. _database_logs:
+
 Database Logs
 -------------
 
@@ -98,6 +102,9 @@ Find :code:`postgresql.conf` inside your PostgreSQL data directory (to find that
 
   # log every kind of SQL statement
   log_statement = "all"
+
+  # logs only messages of warning or higher severity (the default)
+  log_min_messages = warning # use notice to see every message intended for the client
 
 Restart the database and watch the log file in real-time to understand how HTTP requests are being translated into SQL commands.
 

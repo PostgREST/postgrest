@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. From versio
 
 ### Changes
 
+- Do not print database warning in logs by @diogob in #5444
 - Fix pool capacity leak by @diogob in #5416, #5420
 - Fix decrement pool waiting before tx execution by @mkleczek, @diogob in #5413
 - Add pool contention time metric by @diogob in #5377
@@ -26,6 +27,8 @@ All notable changes to this project will be documented in this file. From versio
 
 ### Migration to v18
 
+- A WARNING raised in the server is no longer printed in PostgREST logs by @diogob in #5444
+  + If you rely on these warnings use the PostgreSQL logs to adjust your workflow accordingly.
 - JWT verification now uses the `botan` C++ library by @steve-chavez in #5403
   + If you build from source you'll need to ensure `botan` is present as a dependency.
   + Static builds work as usual, they include the `botan` library.

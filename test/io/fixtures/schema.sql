@@ -277,3 +277,10 @@ $$ language sql;
 create or replace function get_work_mem() returns text as $$
   select current_setting('work_mem', true);
 $$ language sql;
+
+create function raise_notice_and_warning() returns void as $$
+begin
+  raise notice 'test notice';
+  raise warning 'test warning';
+end;
+$$ language plpgsql;

@@ -539,6 +539,24 @@
       pdSchema: public
       pdVolatility: Volatile
 
+- - qiName: raise_notice_and_warning
+    qiSchema: public
+  - - pdDescription: null
+      pdFuncSettings: []
+      pdHasVariadic: false
+      pdIsoLvl: null
+      pdName: raise_notice_and_warning
+      pdParams: []
+      pdReturnType:
+        contents:
+          contents:
+            qiName: void
+            qiSchema: pg_catalog
+          tag: Scalar
+        tag: Single
+      pdSchema: public
+      pdVolatility: Volatile
+
 - - qiName: get_pgrst_version
     qiSchema: public
   - - pdDescription: null

@@ -662,3 +662,13 @@ def test_options_request_logs_but_cors_preflight_does_not(defaultenv):
         r'- - postgrest_test_anonymous \[.+\] "OPTIONS /projects HTTP/1.1" 200 \d+ "" "python-requests/.+"',
         output[0],
     )
+
+
+def test_pg_notices_and_warnings_not_logged(defaultenv):
+    "NOTICE and WARNING messages should not be sent to logs"
+    with run(env=defaultenv) as postgrest:
+        response = postgrest.session.get("/rpc/raise_notice_and_warning")
+        assert response.status_code == 204
+        output = drain_stdout(postgrest)
+
+    assert not any("NOTICE:" in line or "WARNING:" in line for line in output)
