@@ -390,7 +390,7 @@ test-suite observability
   hs-source-dirs:     test/observability
   main-is:            Main.hs
   other-modules:      ObsHelper
-                      Observation.JwtCache
+                      Observation.JwtCacheSpec
                       Observation.MetricsSpec
                       Observation.SchemaCacheSpec
   build-depends:      base              >= 4.9 && < 4.22

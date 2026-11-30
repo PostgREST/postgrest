@@ -1,7 +1,7 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE NamedFieldPuns #-}
 
-module Observation.JwtCache where
+module Observation.JwtCacheSpec where
 
 import Network.HTTP.Types
 import Network.Wai (Application)
