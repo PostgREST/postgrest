@@ -238,10 +238,9 @@ spec = describe "Server started with metrics enabled" $ do
     holdPoolSlots appState act = do
       signal <- newEmptyMVar
       let
-        holdSlot = hold appState signal
+        holdSlot = void $ forkIO $ void $ AppState.usePool appState $ liftIO $ readMVar signal
         releaseSlots = putMVar signal ()
       act holdSlot releaseSlots
-    hold appState signal = void $ forkIO $ void $ AppState.usePool appState $ liftIO $ readMVar signal
     -- prometheus-client api to handle vectors is convoluted
     schemaCacheLoads label =
       expectField @"schemaCacheLoads" $
