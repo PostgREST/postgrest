@@ -1,12 +1,13 @@
 module Feature.Query.RangeSpec where
 
 import Network.HTTP.Types
-import Network.HTTP.Types.Header (hPreferenceApplied)
 import Network.Wai.Test (SResponse (simpleHeaders, simpleStatus))
 import Protolude hiding (get)
 import Test.Hspec
 import Test.Hspec.Wai
 import Test.Hspec.Wai.JSON
+
+import Network.HTTP.Types.Header qualified as HTTP
 
 import PostgREST.Config (AppConfig (..), DBCount (..))
 import SpecHelper
@@ -377,7 +378,7 @@ spec withConfig = withConfig baseCfg $ do
           `shouldRespondWith` [json|[{"id":9}, {"id":10}, {"id":11}, {"id":12}, {"id":13}, {"id":14}, {"id":15}]|]
             { matchStatus = 200,
               matchHeaders =
-                [ matchHeaderAbsent hPreferenceApplied,
+                [ matchHeaderAbsent HTTP.hPreferenceApplied,
                   "Content-Range" <:> "0-6/*"
                 ]
             }
@@ -629,7 +630,7 @@ specCount withConfig = withConfig baseCfg{configDbCountAllowed = [DBCountPlanned
           `shouldRespondWith` [json|[{"id":9}, {"id":10}, {"id":11}, {"id":12}, {"id":13}, {"id":14}, {"id":15}]|]
             { matchStatus = 200,
               matchHeaders =
-                [ matchHeaderAbsent hPreferenceApplied,
+                [ matchHeaderAbsent HTTP.hPreferenceApplied,
                   "Content-Range" <:> "0-6/*"
                 ]
             }
