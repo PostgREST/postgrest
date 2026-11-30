@@ -68,9 +68,9 @@ main = do
     before (initApp baseSchemaCache testCfgJwtCache) $
       describe "Observation.JwtCacheSpec" Observation.JwtCacheSpec.spec
     before (initApp baseSchemaCache testCfg) $
-      describe "Feature.MetricsSpec" Observation.MetricsSpec.spec
+      describe "Observation.MetricsSpec" Observation.MetricsSpec.spec
     before (initApp baseSchemaCache testCfg) $
-      describe "Feature.SchemaCacheSpec" Observation.SchemaCacheSpec.spec
+      describe "Observation.SchemaCacheSpec" Observation.SchemaCacheSpec.spec
   where
     loadSCache pool pgVersion conf =
       either (panic . show) fst <$> P.use pool (HT.transactionNoRetry HT.ReadCommitted HT.Read $ querySchemaCache pgVersion conf)
