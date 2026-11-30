@@ -392,6 +392,7 @@ test-suite observability
   other-modules:      ObsHelper
                       Observation.JwtCacheSpec
                       Observation.MetricsSpec
+                      Observation.PoolSpec
                       Observation.SchemaCacheSpec
   build-depends:      base              >= 4.9 && < 4.22
                     , async             >= 2.1.1 && < 2.3
