@@ -1,11 +1,12 @@
 module Feature.Query.RelatedQueriesSpec where
 
 import Network.HTTP.Types
-import Network.HTTP.Types.Header (hPreferenceApplied)
 import Protolude hiding (get)
 import Test.Hspec
 import Test.Hspec.Wai
 import Test.Hspec.Wai.JSON
+
+import Network.HTTP.Types.Header qualified as HTTP
 
 import PostgREST.Config (AppConfig (..), DBCount (..))
 import SpecHelper
@@ -338,7 +339,7 @@ spec withConfig = withConfig baseCfg $ describe "related queries" $ do
           { matchStatus = 200,
             matchHeaders =
               [ matchContentTypeJson,
-                matchHeaderAbsent hPreferenceApplied,
+                matchHeaderAbsent HTTP.hPreferenceApplied,
                 "Content-Range" <:> "0-3/*"
               ]
           }
@@ -358,7 +359,7 @@ spec withConfig = withConfig baseCfg $ describe "related queries" $ do
           { matchStatus = 200,
             matchHeaders =
               [ matchContentTypeJson,
-                matchHeaderAbsent hPreferenceApplied,
+                matchHeaderAbsent HTTP.hPreferenceApplied,
                 "Content-Range" <:> "0-3/*"
               ]
           }
@@ -473,7 +474,7 @@ specCount withConfig = withConfig baseCfg{configDbCountAllowed = [DBCountPlanned
           { matchStatus = 200,
             matchHeaders =
               [ matchContentTypeJson,
-                matchHeaderAbsent hPreferenceApplied,
+                matchHeaderAbsent HTTP.hPreferenceApplied,
                 "Content-Range" <:> "0-3/*"
               ]
           }
