@@ -9,6 +9,7 @@ module PostgREST.AppState
   , getSchemaCache
   , getPgVersion
   , getNextDelay
+  , putNextDelay
   , getTime
   , getJwtCacheState
   , init
@@ -84,7 +85,7 @@ initWithPool pool confRef loggerState metricsState observer appKiller = mdo
       <*> pure confRef
       <*> pure getCurrentTime
       <*> pure appKiller
-      <*> newIORef 0
+      <*> newIORef 1
       <*> pure observer
       <*> JwtCache.init conf observer
       <*> pure loggerState
