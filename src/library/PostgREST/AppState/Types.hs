@@ -84,6 +84,9 @@ schemaCacheLoader = debouncedSCacheLoader
 getNextDelay :: AppState -> IO Int
 getNextDelay = readIORef . stateNextDelay
 
+putNextDelay :: AppState -> Int -> IO ()
+putNextDelay = atomicWriteIORef . stateNextDelay
+
 getConfig :: AppState -> IO AppConfig
 getConfig = readIORef . stateConf
 
