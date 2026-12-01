@@ -194,7 +194,7 @@ postgrest appState =
           respondWith $ RequestCtx NoTimer
 
       delay <- AppState.getNextDelay appState
-      respond $ addRetryHint delay response
+      respond =<< addRetryHint delay appState response
   where
     -- TODO WaiHeader.contentLength does a lookup everytime, see: https://hackage.haskell.org/package/wai-extra-3.1.17/docs/src/Network.Wai.Header.html#contentLength
     -- It might be possible to gain some perf by returning the response length from `postgrestResponse`. We calculate the length manually on Response.hs.
@@ -305,13 +305,24 @@ traceHeaderMiddleware appState app req respond = do
       let hdrVal = L.lookup hdr $ Wai.requestHeaders req
       in  app req (respond . Wai.mapResponseHeaders ([(hdr, fromMaybe mempty hdrVal)] ++))
 
-addRetryHint :: Int -> Wai.Response -> Wai.Response
-addRetryHint delay response = do
+addRetryHint :: Int -> AppState -> Wai.Response -> IO Wai.Response
+addRetryHint delay appState response = do
   let h = ("Retry-After", BS.pack $ show delay)
-  Wai.mapResponseHeaders (\hs -> if isServiceUnavailable response then h : hs else hs) response
-
-isServiceUnavailable :: Wai.Response -> Bool
-isServiceUnavailable response = Wai.responseStatus response == HTTP.status503
+  unavail <- isServiceUnavailable response
+  return $ Wai.mapResponseHeaders (\hs -> if unavail then h : hs else hs) response
+  where
+    -- If service is unavailable, update the delay with exponential backoff
+    -- with maximum of 32 seconds delay, else reset it to 1.
+    -- Note that we only reset if the delay is not already 1, to avoid
+    -- unnecessary writes.
+    isServiceUnavailable :: Wai.Response -> IO Bool
+    isServiceUnavailable resp = do
+      let unavailable = Wai.responseStatus resp == HTTP.status503
+      if unavailable then
+        when (delay < 32) $ AppState.putNextDelay appState (delay * 2)
+      else
+        when (delay /= 1) $ AppState.putNextDelay appState 1
+      return unavailable
 
 initSocket :: (Applicative f, Traversable f) => Maybe String -> FileMode -> Text -> f Int -> (Int -> HostPreference -> IO NS.Socket) -> IO (f NS.Socket)
 initSocket unixSocket unixSocketMode tcpHost tcpPort bindTCP =
