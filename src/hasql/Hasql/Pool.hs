@@ -21,7 +21,6 @@ import Hasql.Pool.Prelude hiding (timeout)
 import Hasql.Connection qualified as Connection
 import Hasql.Connection.Setting qualified as Connection.Setting
 import Hasql.Pool.Config.Config qualified as Config
-import Hasql.Pool.SessionErrorDestructors qualified as ErrorsDestruction
 import Hasql.Session qualified as Session
 
 -- | A connection tagged with metadata.
@@ -278,21 +277,17 @@ use Pool{..} sess =
           -- Connection in unknown state mark to close it and free its capacity instead.
           markSlot slot $ CloseConnection $ Just $ SessionExceptionTerminationReason exc
           throwIO exc
-        Right (Left err) ->
-          ErrorsDestruction.reset
-            ( \details -> do
-                let reason = NetworkErrorConnectionTerminationReason (fmap (Text.decodeUtf8With Text.lenientDecode) details)
-                markSlot slot $ CloseConnection $ Just reason
-                pure $ Left $ SessionUsageError err
-            )
-            ( do
-                markSlot slot $ ReturnConnection $ SessionFailedConnectionReadyForUseReason err
-                pure $ Left $ SessionUsageError err
-            )
-            err
+        Right (Left err) -> do
+          case err of
+            Session.QueryError _ _ (Session.ClientError details) -> closeOnClientError slot details
+            Session.PipelineError (Session.ClientError details) -> closeOnClientError slot details
+            _ -> markSlot slot $ ReturnConnection $ SessionFailedConnectionReadyForUseReason err
+          pure $ Left $ SessionUsageError err
         Right (Right res) -> do
           markSlot slot $ ReturnConnection SessionSucceededConnectionReadyForUseReason
           pure $ Right res
+
+    closeOnClientError slot details = markSlot slot $ CloseConnection $ Just $ NetworkErrorConnectionTerminationReason (fmap (Text.decodeUtf8With Text.lenientDecode) details)
 
     markSlot :: Slot -> SlotRelease -> IO ()
     markSlot Slot{slotRelease} =
