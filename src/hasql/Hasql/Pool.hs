@@ -1,3 +1,6 @@
+-- |
+-- Module      : Hasql.Pool
+-- Description : Connection pooling: core pool state, acquire, use, release, UsageError.
 module Hasql.Pool
   ( -- * Pool
     Pool

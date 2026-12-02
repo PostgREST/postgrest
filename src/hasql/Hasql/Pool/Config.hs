@@ -1,4 +1,6 @@
--- | DSL for construction of configs.
+-- |
+-- Module      : Hasql.Pool.Config
+-- Description : DSL for construction of configs.
 module Hasql.Pool.Config
   ( Config.Config
   , settings
