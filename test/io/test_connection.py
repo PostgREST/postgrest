@@ -533,6 +533,41 @@ def test_config_and_requests_survive_an_unreachable_database(defaultenv):
             assert status == 200
 
 
+def test_a_config_reload_during_an_outage_is_applied_after_it(defaultenv):
+    "A config change made while the database is unreachable is applied once it is back: the failed reload is retried"
+
+    with FaultProxy(defaultenv["PGHOST"], b"never", how="fin") as proxy:
+        env = {
+            **defaultenv,
+            "PGHOST": "127.0.0.1",
+            "PGPORT": str(proxy.port),
+            "PGRST_DB_CONFIG": "true",
+            "PGRST_DB_CHANNEL_ENABLED": "false",
+        }
+        with run(env=env) as postgrest:
+            response = postgrest.session.head("/projects")
+            assert response.headers["Content-Range"] == "0-4/*"
+
+            proxy.down()
+            try:
+                # the change is made on the database itself, which the outage does not touch
+                psql_as_superuser("SELECT change_max_rows_config(1)")
+                postgrest.process.send_signal(signal.SIGUSR2)  # reload the config now: the database is unreachable
+                time.sleep(2)
+                proxy.up()
+
+                deadline = time.time() + 30
+                while time.time() < deadline:
+                    response = postgrest.session.head("/projects")
+                    if response.status_code == 200 and response.headers["Content-Range"] == "0-0/*":
+                        break
+                    time.sleep(0.5)
+                assert response.status_code == 200, response.status_code
+                assert response.headers["Content-Range"] == "0-0/*"
+            finally:
+                psql_as_superuser("SELECT reset_max_rows_config()")
+
+
 def test_positive_pool_metric(defaultenv):
     "When a network failure is caused on the pg connection, pgrst_db_pool_available stays positive"
 

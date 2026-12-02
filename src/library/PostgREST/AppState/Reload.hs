@@ -174,8 +174,27 @@ waitForSchemaCacheLoaded = atomically . (check <=< readTMVar) . getSCStatusTMVar
 -- | We don't retry reading the in-db config after it fails immediately, because it could have user errors. We just report the error and continue.
 -- | A failure to reach the database is not a user error: the running config stays as it is. Applying a config built from nothing would drop
 -- | what the database holds (db-anon-role, the role settings) until the next reload, and every request would be refused with PGRST302.
+-- | That read is retried in the background with the backoff of the connection worker, so that a change made meanwhile (a NOTIFY "reload config"
+-- | during an outage, say) is applied once the database is reachable and not silently missed.
 readInDbConfig :: Bool -> AppState -> IO ()
-readInDbConfig startingUp appState@AppState{stateObserver = observer} = do
+readInDbConfig startingUp appState = do
+  settled <- readInDbConfigOnce startingUp appState
+  unless settled $
+    void . forkIO . void $
+      retrying configRetryPolicy (\_ settled' -> pure $ not settled') $ \RetryStatus{rsIterNumber, rsPreviousDelay} -> do
+        AppConfig{..} <- getConfig appState
+        -- stop when the setting that asked for the read is off now, or recovery is off
+        if not (configDbConfig && configDbPoolAutomaticRecovery) then pure True else do
+          when (rsIterNumber > 0) $
+            getObserver appState $ ConnectionRetryObs (fromMaybe 0 rsPreviousDelay `div` 1_000_000)
+          readInDbConfigOnce False appState
+
+configRetryPolicy :: RetryPolicy
+configRetryPolicy = capDelay (32 * 1_000_000) $ exponentialBackoff 1_000_000
+
+-- | One attempt. False when the database could not be reached, so nothing was applied.
+readInDbConfigOnce :: Bool -> AppState -> IO Bool
+readInDbConfigOnce startingUp appState@AppState{stateObserver = observer} = do
   oldConf <- getConfig appState
   pgVer <- getPgVersion appState
   dbSettings <-
@@ -200,9 +219,9 @@ readInDbConfig startingUp appState@AppState{stateObserver = observer} = do
       pure $ Just mempty
   case (dbSettings, roleSettings) of
     (Just dbSettings', Just (roleSettings', roleIsolationLvl)) ->
-      applyInDbConfig startingUp appState oldConf dbSettings' roleSettings' roleIsolationLvl
+      applyInDbConfig startingUp appState oldConf dbSettings' roleSettings' roleIsolationLvl >> pure True
     _ ->
-      pass
+      pure False
 
 -- | Whether the error is a failure to reach the database (503, 504), not an error of what was asked of it.
 isUnavailable :: Pool.UsageError -> Bool
