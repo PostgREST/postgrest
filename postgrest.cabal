@@ -111,7 +111,6 @@ library hasql
                       Hasql.Pool.Config.Config
                       Hasql.Pool.Config.Setting
                       Hasql.Pool.Prelude
-                      Hasql.Pool.SessionErrorDestructors
                       Hasql.PostgresTypeInfo
                       Hasql.Prelude
                       Hasql.PreparedStatementRegistry
