@@ -23,7 +23,7 @@ All notable changes to this project will be documented in this file. From versio
   + `ES256` is ~9x faster, `ES384` and `ES512` are ~7.5x faster according to our benchmarks.
 - Fix leaking of table names by removing `hint` from `PGRST205` error by @taimoorzaeem in #5408
 - Fix transaction staying aborted on COMMIT failure by @steve-chavez in #5391
-- Fix a request failing with a `400` and an empty error when the database connection is lost during it, it is a `503` with `PGRST001` now by @pm in #XXXX
+- Fix a request failing with a `400` and an empty error when the database connection is lost during it, it is a `503` with `PGRST001` now by @patrickmichalina in #5447
 - Execute all the queries of a transaction in pipeline mode, configurable with `db-pipeline-mode` by @QuChen88 in #5253
 
 ### Migration to v18
