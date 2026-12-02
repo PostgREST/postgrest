@@ -2,6 +2,9 @@
 
 import os
 import re
+import shutil
+import subprocess
+import uuid
 import resource as unix
 import signal
 import time
@@ -11,7 +14,9 @@ from config import SECRET
 from util import (
     Thread,
     jwtauthheader,
+    FaultProxy,
     drain_stdout,
+    psql_as_superuser,
 )
 from postgrest import (
     Admin,
@@ -298,6 +303,234 @@ def test_pool_acquisition_timeout_logs_are_debounced(defaultenv):
 
     assert len(access_logs) == total_requests
     assert len(timeout_logs) == 2
+
+
+def assert_connection_lost(response):
+    "A lost connection is a 503 PGRST001 with a message and a retry hint, never an empty 400"
+    assert response.status_code == 503, response.text
+    assert "Retry-After" in response.headers
+    body = response.json()
+    assert body["code"] == "PGRST001"
+    assert body["message"] != ""
+
+
+def test_connection_closed_silently_during_a_request_is_a_503(defaultenv):
+    "A connection closed without an error message while a request runs is a 503 PGRST001, not a 400 with an empty error"
+
+    # The proxy closes the connection after one idle second, without telling
+    # anyone why: libpq makes up a failed result with no SQLSTATE.
+    # Without the listener, only the pool connects to the database.
+    with run_pgproxy(defaultenv, proxy_timeout="1s") as pgproxyhost:
+        env = {
+            **defaultenv,
+            "PGHOST": pgproxyhost,
+            "PGRST_DB_CHANNEL_ENABLED": "false",
+        }
+
+        with run(env=env) as postgrest:
+            assert_connection_lost(postgrest.session.get("/rpc/sleep?seconds=3"))
+
+            # the broken connection is not reused
+            assert postgrest.session.get("/projects").status_code == 200
+
+            metrics = postgrest.admin.get("/metrics").text
+            assert "pgrst_db_connections_lost_total 1" in metrics or "pgrst_db_connections_lost_total 2" in metrics
+
+
+def test_connection_terminated_during_a_request_is_a_503(defaultenv):
+    "A backend terminated while a request runs is a 503 PGRST001 and the next request works"
+
+    env = {**defaultenv, "PGRST_DB_CHANNEL_ENABLED": "false"}
+
+    with run(env=env) as postgrest:
+        results = []
+        request = Thread(
+            target=lambda: results.append(postgrest.session.get("/rpc/sleep?seconds=3"))
+        )
+        request.start()
+        time.sleep(0.5)
+        psql_as_superuser(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name LIKE 'PostgREST%' AND state = 'active'"
+        )
+        request.join()
+
+        assert_connection_lost(results[0])
+        assert postgrest.session.get("/projects").status_code == 200
+
+
+def test_idle_pool_connections_of_a_lost_database_fail_at_most_one_request(defaultenv):
+    "When the database closed all the pool connections, one failed request replaces them all instead of one request per connection"
+
+    env = {**defaultenv, "PGRST_DB_POOL": "4", "PGRST_DB_CHANNEL_ENABLED": "false"}
+
+    with run(env=env) as postgrest:
+        # fill the pool with idle connections
+        threads = [
+            Thread(target=lambda: postgrest.session.get("/rpc/sleep?seconds=0.3"))
+            for _ in range(4)
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        # returns once the backends exited, so the connections are closed before the requests
+        psql_as_superuser(
+            "SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity WHERE application_name LIKE 'PostgREST%'"
+        )
+
+        responses = [postgrest.session.get("/projects") for _ in range(8)]
+        failed = [r for r in responses if r.status_code != 200]
+        assert len(failed) <= 1
+        for response in failed:
+            assert_connection_lost(response)
+
+
+def test_a_client_error_is_still_a_400_after_the_connection_was_lost(defaultenv):
+    "An invalid request stays a 400 with its own error, so only a lost connection is a 503"
+
+    with run_pgproxy(defaultenv, proxy_timeout="1s") as pgproxyhost:
+        env = {
+            **defaultenv,
+            "PGHOST": pgproxyhost,
+            "PGRST_DB_CHANNEL_ENABLED": "false",
+        }
+
+        with run(env=env, wait_for=Admin.live) as postgrest:
+            assert_connection_lost(postgrest.session.get("/rpc/sleep?seconds=3"))
+
+            response = postgrest.session.post(
+                "/projects",
+                data="{not json",
+                headers={"Content-Type": "application/json"},
+            )
+            assert response.status_code == 400
+            assert response.json()["code"] != ""
+
+
+def selfsigned_cert(tmp_path):
+    "A throwaway certificate for the TLS cases, or skip when openssl is missing"
+    if shutil.which("openssl") is None:
+        pytest.skip("openssl is needed to make a certificate")
+    cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+         "-subj", "/CN=localhost", "-keyout", str(key), "-out", str(cert)],
+        check=True, capture_output=True,
+    )
+    return str(cert), str(key)
+
+
+def cats_with_name(name):
+    return psql_as_superuser(
+        f"SELECT count(*) FROM cats WHERE name = '{name}'", capture_output=True
+    ).strip()
+
+
+@pytest.mark.parametrize("pipeline", ["true", "false"], ids=["pipelined", "sequential"])
+@pytest.mark.parametrize("how", ["fin", "rst"])
+@pytest.mark.parametrize("applied", [True, False], ids=["server-got-commit", "server-never-got-commit"])
+def test_connection_lost_at_commit_says_the_outcome_is_unknown(defaultenv, how, applied, pipeline):
+    "A write that loses its connection at COMMIT is a 503 PGRST001 with a hint that the outcome is unknown"
+
+    name = f"commit-{how}-{applied}-{pipeline}-{uuid.uuid4()}"
+    with FaultProxy(defaultenv["PGHOST"], b"COMMIT\x00", how=how, cut_after_forward=applied) as proxy:
+        env = {
+            **defaultenv,
+            "PGHOST": "127.0.0.1",
+            "PGPORT": str(proxy.port),
+            "PGRST_DB_CHANNEL_ENABLED": "false",
+            # with prepared statements the statement text goes only the first time, COMMIT is then a name
+            "PGRST_DB_PREPARED_STATEMENTS": "false",
+            "PGRST_DB_PIPELINE_MODE": pipeline,
+        }
+        with run(env=env) as postgrest:
+            proxy.arm()
+            response = postgrest.session.post(
+                "/cats", json={"id": str(uuid.uuid4()), "name": name}
+            )
+            assert_connection_lost(response)
+            assert "outcome of the transaction is unknown" in (response.json()["hint"] or ""), response.text
+            # the answer is honest: the transaction was applied or not, the client cannot tell
+            assert cats_with_name(name) == ("1" if applied else "0")
+            assert proxy.cuts == 1
+
+
+def test_connection_lost_before_commit_has_no_unknown_outcome_hint(defaultenv):
+    "A write that loses its connection before COMMIT never committed, so it carries no unknown-outcome hint"
+
+    name = f"before-{uuid.uuid4()}"
+    with FaultProxy(defaultenv["PGHOST"], b"INSERT INTO", how="fin", cut_after_forward=False) as proxy:
+        env = {
+            **defaultenv,
+            "PGHOST": "127.0.0.1",
+            "PGPORT": str(proxy.port),
+            "PGRST_DB_CHANNEL_ENABLED": "false",
+            # with prepared statements the statement text goes only the first time, COMMIT is then a name
+            "PGRST_DB_PREPARED_STATEMENTS": "false",
+            # in pipeline mode the INSERT and COMMIT are one batch, whose outcome is unknown too
+            "PGRST_DB_PIPELINE_MODE": "false",
+        }
+        with run(env=env) as postgrest:
+            proxy.arm()
+            response = postgrest.session.post(
+                "/cats", json={"id": str(uuid.uuid4()), "name": name}
+            )
+            assert_connection_lost(response)
+            assert response.json()["hint"] is None
+            assert cats_with_name(name) == "0"
+
+
+@pytest.mark.parametrize("how", ["rst", "tls-eof", "tls-close-notify"])
+def test_connection_lost_under_tls_or_reset_is_a_503(defaultenv, tmp_path, how):
+    "A TCP reset, and a TLS connection closed with or without close_notify, mid-request are a 503 PGRST001"
+
+    tls = selfsigned_cert(tmp_path) if how.startswith("tls") else None
+    with FaultProxy(defaultenv["PGHOST"], b"sleep", how=how, cut_after_forward=True, tls=tls) as proxy:
+        env = {
+            **defaultenv,
+            "PGHOST": "127.0.0.1",
+            "PGPORT": str(proxy.port),
+            "PGSSLMODE": "require" if tls else "disable",
+            "PGRST_DB_CHANNEL_ENABLED": "false",
+        }
+        with run(env=env) as postgrest:
+            proxy.arm()
+            assert_connection_lost(postgrest.session.get("/rpc/sleep?seconds=3"))
+            assert postgrest.session.get("/projects").status_code == 200
+
+
+def test_config_and_requests_survive_an_unreachable_database(defaultenv):
+    "While the database is unreachable a request is a 503, never a 401: the config read from the database is kept, not replaced by an empty one"
+
+    with FaultProxy(defaultenv["PGHOST"], b"never", how="fin") as proxy:
+        env = {
+            **defaultenv,
+            "PGHOST": "127.0.0.1",
+            "PGPORT": str(proxy.port),
+            "PGRST_DB_CHANNEL_ENABLED": "false",
+        }
+        with run(env=env) as postgrest:
+            assert postgrest.session.get("/projects").status_code == 200
+
+            proxy.down()
+            statuses = []
+            for _ in range(10):
+                statuses.append(postgrest.session.get("/projects").status_code)
+                time.sleep(0.3)
+            # the schema cache reload retries and re-reads the config meanwhile
+            assert 401 not in statuses, statuses
+            assert set(statuses) <= {503}, statuses
+
+            proxy.up()
+            deadline = time.time() + 15
+            while time.time() < deadline:
+                status = postgrest.session.get("/projects").status_code
+                assert status in (200, 503), status
+                if status == 200:
+                    break
+                time.sleep(0.3)
+            assert status == 200
 
 
 def test_positive_pool_metric(defaultenv):

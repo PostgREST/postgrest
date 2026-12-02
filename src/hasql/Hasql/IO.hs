@@ -54,12 +54,7 @@ initConnection c = do
 getResults :: LibPQ.Connection -> Bool -> ResultsDecoders.Results a -> IO (Either CommandError a)
 getResults connection integerDatetimes decoder =
   {-# SCC "getResults" #-}
-  (<*) <$> get <*> dropRemainders
-  where
-    get =
-      ResultsDecoders.run decoder connection integerDatetimes
-    dropRemainders =
-      ResultsDecoders.run ResultsDecoders.dropRemainders connection integerDatetimes
+  ResultsDecoders.runAndDrain decoder connection integerDatetimes
 
 {-# INLINE getPreparedStatementKey #-}
 getPreparedStatementKey

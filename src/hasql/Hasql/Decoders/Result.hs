@@ -56,8 +56,12 @@ serverError =
     $ \(_, result) -> ExceptT $ do
       code <-
         fold <$> LibPQ.resultErrorField result LibPQ.DiagSqlstate
+      -- A result libpq makes up itself, e.g. when the connection is lost, has
+      -- no diagnostic fields: it only has the message of 'LibPQ.resultErrorMessage'.
       message <-
-        fold <$> LibPQ.resultErrorField result LibPQ.DiagMessagePrimary
+        LibPQ.resultErrorField result LibPQ.DiagMessagePrimary >>= \case
+          Just m -> pure m
+          Nothing -> fold <$> LibPQ.resultErrorMessage result
       detail <-
         LibPQ.resultErrorField result LibPQ.DiagMessageDetail
       hint <-

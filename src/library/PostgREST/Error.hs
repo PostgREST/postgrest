@@ -485,6 +485,11 @@ instance ErrorBody SQL.UsageError where
   details SQL.AcquisitionTimeoutUsageError = Nothing
 
   hint (SQL.ConnectionUsageError _) = Nothing
+  -- The connection was lost while the database was asked to commit: the
+  -- transaction may or may not have been applied, so a write must not be
+  -- retried blindly.
+  hint (SQL.SessionUsageError (SQL.QueryError "COMMIT" _ (SQL.ClientError _))) =
+    Just $ JSON.String "The outcome of the transaction is unknown: the connection was lost while committing it."
   hint (SQL.SessionUsageError (SQL.PipelineError e)) = hint e
   hint (SQL.SessionUsageError (SQL.QueryError _ _ e)) = hint e
   hint SQL.AcquisitionTimeoutUsageError = Nothing
@@ -495,6 +500,9 @@ instance ErrorBody SQL.CommandError where
     case parseRaisePGRST m d of
       Right (r, _) -> getCode r
       Left e -> code e
+  -- A server always sends a SQLSTATE: an error without one was not sent by the
+  -- server, but made up by libpq because the connection was lost.
+  code (SQL.ResultError (SQL.ServerError "" _ _ _)) = "PGRST001"
   code (SQL.ResultError (SQL.ServerError c _ _ _)) = T.decodeUtf8 c
   code (SQL.ResultError _) = "PGRSTX00" -- Internal Error
   code (SQL.ClientError _) = "PGRST001"
@@ -503,6 +511,7 @@ instance ErrorBody SQL.CommandError where
     case parseRaisePGRST m d of
       Right (r, _) -> getMessage r
       Left e -> message e
+  message (SQL.ResultError (SQL.ServerError "" _ _ _)) = "Database client error. Retrying the connection."
   message (SQL.ResultError (SQL.ServerError _ m _ _)) = T.decodeUtf8 m
   message (SQL.ResultError resultError) = show resultError -- We never really return this error, because we kill pgrst thread early in App.hs
   message (SQL.ClientError _) = "Database client error. Retrying the connection."
@@ -511,6 +520,7 @@ instance ErrorBody SQL.CommandError where
     case parseRaisePGRST m d of
       Right (r, _) -> JSON.String <$> getDetails r
       Left e -> details e
+  details (SQL.ResultError (SQL.ServerError "" m _ _)) = Just . JSON.String $ T.decodeUtf8 m
   details (SQL.ResultError (SQL.ServerError _ _ d _)) = JSON.String . T.decodeUtf8 <$> d
   details (SQL.ClientError d) = JSON.String . T.decodeUtf8 <$> d
   details _ = Nothing
@@ -535,6 +545,7 @@ mapSQLtoHTTP authed rError =
   case rError of
     (SQL.ServerError c m d _) ->
       case BS.unpack c of
+        "" -> HTTP.status503 -- no SQLSTATE: made up by libpq, the connection was lost
         '0' : '8' : _ -> HTTP.status503 -- pg connection err
         '0' : '9' : _ -> HTTP.status500 -- triggered action exception
         '0' : 'L' : _ -> HTTP.status403 -- invalid grantor

@@ -82,6 +82,9 @@ observationLogger loggerState obs = do
     o@(QueryErrorCodeHighObs _) -> do
       when (logLevel >= LogError) $ do
         logWithZTime $ observationMessages o
+    o@(ConnectionLostObs _) -> do
+      when (logLevel >= LogError) $ do
+        logWithZTime $ observationMessages o
     o@SchemaCacheEmptyObs ->
       when (logLevel >= LogError) $ do
         logWithZTime $ observationMessages o
@@ -218,6 +221,8 @@ observationMessages = \case
     pure $ "Failed to query the role settings. " <> jsonMessage usageErr
   QueryErrorCodeHighObs usageErr ->
     pure $ jsonMessage usageErr
+  ConnectionLostObs usageErr ->
+    pure $ "Database connection lost, the pool is flushed. " <> jsonMessage usageErr
   ConfigInvalidObs err ->
     pure $ "Failed reloading config: " <> err
   ConfigSucceededObs ->

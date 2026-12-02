@@ -60,7 +60,11 @@ terminate (TxAbort checkDeferred) =
 -- ROLLBACK with no transaction in progress as a no-op, so this is equally
 -- safe on a path that never opened one.
 rollbackOnError :: B.Session a -> B.Session a
-rollbackOnError session = session `catchError` \err -> B.sql "ROLLBACK" >> throwError err
+rollbackOnError session = session `catchError` \err -> do
+  -- If the ROLLBACK fails too, e.g. on a lost connection, the error to report is the first one:
+  -- the second one would hide what went wrong, and that the outcome of a COMMIT is unknown.
+  B.sql "ROLLBACK" `catchError` \_ -> pure ()
+  throwError err
 
 -- | Run a sequential transaction: BEGIN, then the body, then the chosen terminator.
 -- Every statement is its own round trip.
@@ -86,7 +90,17 @@ transactionPipelined isoLvl mode body = rollbackOnError $ do
 transactionPipelinedStaticEnd :: C.IsolationLevel -> C.Mode -> TxEnd -> Pipeline a -> B.Session a
 transactionPipelinedStaticEnd isoLvl mode end body =
   rollbackOnError
+    $ commitLost
     $ B.pipeline
     $ runStatement (beginStmt isoLvl mode)
     *> body
     <* terminate end
+  where
+    -- A connection lost in a pipeline that ends with COMMIT: whether the server got to commit is unknown.
+    -- Say so as the error of COMMIT, as the separate COMMIT of the other transactions does.
+    commitLost session = case (end, mode) of
+      (TxCommit, C.Write) ->
+        session `catchError` \case
+          B.PipelineError (B.ClientError details) -> throwError $ B.QueryError "COMMIT" [] (B.ClientError details)
+          err -> throwError err
+      _ -> session

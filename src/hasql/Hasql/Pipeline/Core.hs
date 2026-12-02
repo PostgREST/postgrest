@@ -186,9 +186,7 @@ statement params (Statement.Statement sql (Encoders.Params encoder) (Decoders.Re
                     recv = do
                       result <-
                         fmap (first commandToSessionError)
-                          $ (<*)
-                          <$> Decoders.Results.run (Decoders.Results.single Decoders.Result.noResult) connection integerDatetimes
-                          <*> Decoders.Results.run Decoders.Results.dropRemainders connection integerDatetimes
+                          $ Decoders.Results.runAndDrain (Decoders.Results.single Decoders.Result.noResult) connection integerDatetimes
                       when (isLeft result)
                         $ PreparedStatementRegistry.delete localKey registry
                       pure result
@@ -202,9 +200,7 @@ statement params (Statement.Statement sql (Encoders.Params encoder) (Decoders.Re
               where
                 recv =
                   fmap (first commandToSessionError)
-                    $ (<*)
-                    <$> Decoders.Results.run decoder connection integerDatetimes
-                    <*> Decoders.Results.run Decoders.Results.dropRemainders connection integerDatetimes
+                    $ Decoders.Results.runAndDrain decoder connection integerDatetimes
 
         runUnprepared =
           Pq.sendQueryParams connection sql (Encoders.Params.compileUnpreparedStatementData encoder integerDatetimes params) Pq.Binary >>= \case
@@ -213,9 +209,7 @@ statement params (Statement.Statement sql (Encoders.Params encoder) (Decoders.Re
           where
             recv =
               fmap (first commandToSessionError)
-                $ (<*)
-                <$> Decoders.Results.run decoder connection integerDatetimes
-                <*> Decoders.Results.run Decoders.Results.dropRemainders connection integerDatetimes
+                $ Decoders.Results.runAndDrain decoder connection integerDatetimes
 
     commandToSessionError =
       QueryError sql (Encoders.Params.renderReadable encoder params)

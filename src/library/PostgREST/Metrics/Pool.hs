@@ -30,6 +30,7 @@ import Hasql.Pool.Observation qualified as SQL
 
 data PoolMetrics = PoolMetrics
   { poolTimeouts :: Counter,
+    connectionsLost :: Counter,
     connTrack :: ConnTrack,
     poolWaiting :: Gauge,
     poolWaitTimeSeconds :: Histogram,
@@ -43,6 +44,7 @@ init configDbPoolSize configDbPoolAcquisitionTimeout =
         metrics <-
           PoolMetrics
             <$> create (counter (Info "pgrst_db_pool_timeouts_total" "The total number of pool connection timeouts"))
+            <*> create (counter (Info "pgrst_db_connections_lost_total" "The total number of requests that lost their database connection"))
             <*> create (Metric ((identity &&& dbPoolAvailable) <$> connectionTracker))
             <*> create (gauge (Info "pgrst_db_pool_waiting" "Requests waiting to acquire a pool connection"))
             <*> create (histogram (Info "pgrst_db_pool_wait_time_seconds" "Time waiting to acquire contended pool connections (includes timeouts)") connectionWaitTimeBuckets)
@@ -66,6 +68,8 @@ init configDbPoolSize configDbPoolAcquisitionTimeout =
     onObservation PoolMetrics{..} = \case
       PoolAcqTimeoutObs -> do
         incCounter poolTimeouts
+      ConnectionLostObs _ ->
+        incCounter connectionsLost
       -- Handle pool observations with connection tracking
       -- this is necessary because it is not possible
       -- to accurately maintain open/in use conneciton counts

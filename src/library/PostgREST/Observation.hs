@@ -56,6 +56,7 @@ data Observation
   | ConfigSucceededObs
   | QueryRoleSettingsErrorObs SQL.UsageError
   | QueryErrorCodeHighObs SQL.UsageError
+  | ConnectionLostObs SQL.UsageError
   | QueryPgVersionError SQL.UsageError
   | PoolInit Int
   | PoolAcqTimeoutObs

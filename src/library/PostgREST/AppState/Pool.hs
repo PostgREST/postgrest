@@ -62,13 +62,21 @@ usePool appState@AppState{stateObserver = observer, ..} sess = do
           -- Passing the empty template will not work for schema cache queries, see TODO further below.
           handleResultError err mempty resultErr
         err@(SQL.SessionUsageError (SQL.QueryError _ _ (SQL.ClientError _))) ->
-          -- An error on the client-side, usually indicates problems with connection
-          observer $ QueryErrorCodeHighObs err
-        SQL.SessionUsageError (SQL.PipelineError (SQL.ClientError _)) -> pure ()
+          connectionLost err
+        err@(SQL.SessionUsageError (SQL.PipelineError (SQL.ClientError _))) ->
+          connectionLost err
     )
 
   return res
   where
+    -- An error on the client-side indicates a lost connection. The pool already
+    -- discards that connection. Its siblings are idle connections to the same
+    -- database, which most likely died with it (a switchover, a restart): flush
+    -- them now instead of failing one request on each.
+    connectionLost err = do
+      observer $ ConnectionLostObs err
+      flushPool appState
+
     handleResultError err tpl resultErr = do
       case resultErr of
         SQL.UnexpectedResult{} -> do

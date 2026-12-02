@@ -39,6 +39,8 @@ import PostgREST.Catalog.Identifiers (quoteQi)
 import PostgREST.Config (AppConfig (..), readAppConfig)
 import PostgREST.Config.Database
   ( queryDbSettings
+  , RoleIsolationLvl
+  , RoleSettings
   , queryPgVersion
   , queryRoleSettings
   )
@@ -54,9 +56,12 @@ import PostgREST.TimeIt (timeItT)
 
 import Hasql.Connection qualified as SQL
 import Hasql.Notifications qualified as SQL
+import Hasql.Pool qualified as Pool
 import Hasql.Session qualified as SQL
 import Hasql.Transaction.Sessions qualified as SQL
+import Network.HTTP.Types.Status qualified as HTTP
 import PostgREST.Config qualified as Config
+import PostgREST.Error qualified as Error
 
 -- | Try to load the schema cache and retry if it fails.
 --
@@ -167,6 +172,8 @@ waitForSchemaCacheLoaded = atomically . (check <=< readTMVar) . getSCStatusTMVar
 
 -- | Reads the in-db config and reads the config file again
 -- | We don't retry reading the in-db config after it fails immediately, because it could have user errors. We just report the error and continue.
+-- | A failure to reach the database is not a user error: the running config stays as it is. Applying a config built from nothing would drop
+-- | what the database holds (db-anon-role, the role settings) until the next reload, and every request would be refused with PGRST302.
 readInDbConfig :: Bool -> AppState -> IO ()
 readInDbConfig startingUp appState@AppState{stateObserver = observer} = do
   oldConf <- getConfig appState
@@ -177,20 +184,32 @@ readInDbConfig startingUp appState@AppState{stateObserver = observer} = do
       case qDbSettings of
         Left e -> do
           observer $ ConfigReadErrorObs e
-          pure mempty
-        Right x -> pure x
+          pure $ if isUnavailable e then Nothing else Just mempty
+        Right x -> pure $ Just x
     else
-      pure mempty
-  (roleSettings, roleIsolationLvl) <-
+      pure $ Just mempty
+  roleSettings <-
     if configDbConfig oldConf then do
       rSettings <- usePool appState (queryRoleSettings pgVer)
       case rSettings of
         Left e -> do
           observer $ QueryRoleSettingsErrorObs e
-          pure (mempty, mempty)
-        Right x -> pure x
+          pure $ if isUnavailable e then Nothing else Just (mempty, mempty)
+        Right x -> pure $ Just x
     else
-      pure mempty
+      pure $ Just mempty
+  case (dbSettings, roleSettings) of
+    (Just dbSettings', Just (roleSettings', roleIsolationLvl)) ->
+      applyInDbConfig startingUp appState oldConf dbSettings' roleSettings' roleIsolationLvl
+    _ ->
+      pass
+
+-- | Whether the error is a failure to reach the database (503, 504), not an error of what was asked of it.
+isUnavailable :: Pool.UsageError -> Bool
+isUnavailable e = Error.status (Error.PgError False e) `elem` [HTTP.status503, HTTP.status504]
+
+applyInDbConfig :: Bool -> AppState -> AppConfig -> [(Text, Text)] -> RoleSettings -> RoleIsolationLvl -> IO ()
+applyInDbConfig startingUp appState@AppState{stateObserver = observer} oldConf dbSettings roleSettings roleIsolationLvl =
   readAppConfig dbSettings (configFilePath oldConf) (Just $ configDbUri oldConf) roleSettings roleIsolationLvl >>= \case
     Left err ->
       if startingUp then

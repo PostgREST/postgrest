@@ -13,6 +13,7 @@ where
 import Data.Text.Encoding qualified as Text
 import Data.Text.Encoding.Error qualified as Text
 import Data.UUID.V4 qualified as Uuid
+import Database.PostgreSQL.LibPQ qualified as LibPQ
 
 import Hasql.Connection (Connection)
 import Hasql.Pool.Observation
@@ -267,7 +268,18 @@ use Pool{..} sess =
           poolObserver (ConnectionObservation (entryId entry) (TerminatedConnectionStatus IdlenessConnectionTerminationReason))
           acquireNewConnection
         else do
-          pure $ Right $ entry{entryUseTimeNSec = now}
+          -- A connection that sat idle may have been closed by the server meanwhile, e.g. after a switchover.
+          -- Replace it now rather than fail a request on it.
+          broken <-
+            if now - entryUseTimeNSec entry > checkIdleNSec
+              then checkConnection (entryConnection entry)
+              else pure Nothing
+          case broken of
+            Nothing -> pure $ Right $ entry{entryUseTimeNSec = now}
+            Just details -> do
+              Connection.release (entryConnection entry)
+              poolObserver (ConnectionObservation (entryId entry) (TerminatedConnectionStatus (NetworkErrorConnectionTerminationReason (fmap (Text.decodeUtf8With Text.lenientDecode) details))))
+              acquireNewConnection
 
     runSessionOnSlot slot@Slot{slotEntry = entry} = do
       poolObserver (ConnectionObservation (entryId entry) InUseConnectionStatus)
@@ -329,3 +341,20 @@ data UsageError
   deriving (Eq, Show)
 
 instance Exception UsageError
+
+-- | Connections idle for longer than this are checked before they are reused.
+checkIdleNSec :: Word64
+checkIdleNSec = 50_000_000
+
+-- | Nothing if the connection is still usable, or the error that broke it.
+-- Reads what the server sent meanwhile without waiting: libpq learns that the
+-- server closed the connection only by reading the close. It stops reading
+-- after getting data (e.g. the FATAL error a shutting down server sends first),
+-- so it reads twice, for the data and for the close after it.
+checkConnection :: Connection -> IO (Maybe (Maybe ByteString))
+checkConnection connection =
+  Connection.withLibPQConnection connection $ \pqConnection -> do
+    replicateM_ 2 (LibPQ.consumeInput pqConnection)
+    LibPQ.status pqConnection >>= \case
+      LibPQ.ConnectionOk -> pure Nothing
+      _ -> Just <$> LibPQ.errorMessage pqConnection

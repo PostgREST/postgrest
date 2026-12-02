@@ -307,7 +307,10 @@ traceHeaderMiddleware appState app req respond = do
 
 addRetryHint :: Int -> Wai.Response -> Wai.Response
 addRetryHint delay response = do
-  let h = ("Retry-After", BS.pack $ show delay)
+  -- The delay is that of the next reconnection attempt, 0 while no attempt is
+  -- scheduled yet: a client told to retry after 0 seconds retries into the
+  -- same outage, so it is at least a second.
+  let h = ("Retry-After", BS.pack $ show $ max 1 delay)
   Wai.mapResponseHeaders (\hs -> if isServiceUnavailable response then h : hs else hs) response
 
 isServiceUnavailable :: Wai.Response -> Bool
