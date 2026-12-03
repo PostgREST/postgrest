@@ -447,7 +447,7 @@ pgFmtFilter table (CoercibleFilter fld (OpExpr hasNot oper)) =
     -- + Can invalidate prepared statements: multiple parameters on an IN($1, $2, $3) will lead to using different prepared statements and not take advantage of caching.
     In vals ->
       " " <> case vals of
-        [""] -> "= ANY('{}') "
+        [] -> "= ANY('{}') "
         _ -> "= ANY (" <> pgFmtArrayLiteralForField vals fld <> ") "
     Fts op lang val -> " " <> ftsOperator op <> "(" <> pgFmtFtsLang lang <> unknownLiteral val <> ") "
   where
