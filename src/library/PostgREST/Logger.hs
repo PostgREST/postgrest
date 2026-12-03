@@ -208,9 +208,13 @@ observationMessages = \case
   SchemaCacheQueryObs queries ->
     -- Queries are formatted with newlines for readability in SchemaCache.hs so we need to join them so each query appears on a single log line
     showOnSingleLine '\n' . T.decodeUtf8 <$> queries
-  LegacyTargetNameWarningObs (warningMsg, warningHints) requestMethod requestTarget ->
+  LegacyTargetNameWarningObs requestMethod requestTarget (warningMsg, warningHints) ->
     [ "WARNING: " <> warningMsg,
       "Update filters, orders or limits that use " <> warningHints <> " in " <> "`" <> T.decodeUtf8 (requestMethod <> " " <> requestTarget) <> "`"
+    ]
+  DisallowedCountWarningObs requestMethod requestTarget (warningMsg, warningHints) ->
+    [ "WARNING: " <> warningMsg,
+      warningHints <> " or fix request " <> "`" <> T.decodeUtf8 (requestMethod <> " " <> requestTarget) <> "`"
     ]
   ConfigReadErrorObs usageErr ->
     pure $ "Failed to query database settings for the config parameters." <> jsonMessage usageErr

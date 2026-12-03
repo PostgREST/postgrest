@@ -253,8 +253,10 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
           )
       else
         Nothing
-    observeWarning legacyWarning = observer $ LegacyTargetNameWarningObs legacyWarning vMethod (vPath <> Wai.rawQueryString req) -- TODO maybe store rawQueryString in RequestValues for consistency
-  traverse_ (liftIO . observeWarning) maybeLegacyWarning
+    maybeLegacyWarningObservation = LegacyTargetNameWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeLegacyWarning -- TODO maybe store rawQueryString in RequestValues for consistency
+    maybeDisallowedCountWarningObservation = DisallowedCountWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeDisallowedCountWarning
+  traverse_ (liftIO . observer) maybeLegacyWarningObservation
+  traverse_ (liftIO . observer) maybeDisallowedCountWarningObservation
   let
     mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
     tx = MainTx.mainTx mainQ conf authResult apiReq plan sCache

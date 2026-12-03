@@ -50,7 +50,8 @@ data Observation
   | DBListenerConnectionCleanupFail SomeException
   | QueryObs MainQuery Status
   | SchemaCacheQueryObs [ByteString]
-  | LegacyTargetNameWarningObs (Text, Text) ByteString ByteString
+  | LegacyTargetNameWarningObs ByteString ByteString (Text, Text)
+  | DisallowedCountWarningObs ByteString ByteString (Text, Text)
   | ConfigReadErrorObs SQL.UsageError
   | ConfigInvalidObs Text
   | ConfigSucceededObs
