@@ -6,6 +6,7 @@
 --    Description : Generate HTTP Response
 module PostgREST.Response
   ( actionResponse
+  , addWarningAndVaryHeaders
   , PgrstResponse (..)
   )
 where
@@ -59,6 +60,21 @@ data PgrstResponse = PgrstResponse
     pgrstHeaders :: [HTTP.Header],
     pgrstBody :: LBS.ByteString
   }
+
+addWarningAndVaryHeaders :: ByteString -> [(Text, Text)] -> PgrstResponse -> PgrstResponse
+addWarningAndVaryHeaders prettyVersion warnings (PgrstResponse st hdrs bod) =
+  PgrstResponse st (hdrs ++ additionalHeaders) bod
+  where
+    varyHeaderIfNotPresent = [(HTTP.hVary, "Accept, Prefer, Range") | not $ varyHeaderPresent hdrs]
+    additionalHeaders = varyHeaderIfNotPresent <> (warningHeader <$> warnings)
+
+    warningHeader :: (Text, Text) -> HTTP.Header
+    warningHeader (msg, hint) =
+      let pgrstVer = "PostgRESTv" <> BS.filter (/= ' ') prettyVersion
+      in  (HTTP.hWarning, "299 " <> pgrstVer <> " \"" <> encodeUtf8 (msg <> " " <> hint) <> "\"")
+
+    varyHeaderPresent :: [HTTP.Header] -> Bool
+    varyHeaderPresent = any (\(h, _v) -> h == HTTP.hVary)
 
 actionResponse :: DbResult -> ApiRequest -> RequestValues -> (Text, Text) -> AppConfig -> SchemaCache -> Either Error.Error PgrstResponse
 actionResponse (DbCrudResult plan@WrappedReadPlan{pMedia, wrHdrsOnly = headersOnly, crudQi = identifier} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues@RequestValues{..} _ AppConfig{..} _ = do

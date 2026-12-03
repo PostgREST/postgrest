@@ -24,7 +24,7 @@ All notable changes to this project will be documented in this file. From versio
 - Fix transaction staying aborted on COMMIT failure by @steve-chavez in #5391
 - Execute all the queries of a transaction in pipeline mode, configurable with `db-pipeline-mode` by @QuChen88 in #5253
 - Remove FreeBSD-x86-64 build release artifact in favor of the one provided by [FreshPorts](https://www.freshports.org/www/hs-postgrest).
-- Add `db-count-allowed` config to enable table counts in `Prefer: count=...` header by @laurenceisla in #2777
+- Add `db-count-allowed` config to enable table counts in `Prefer: count=...` header by @laurenceisla, @diogob in #2777
 
 ### Migration to v18
 
@@ -33,7 +33,7 @@ All notable changes to this project will be documented in this file. From versio
 - JWT verification now uses the `botan` C++ library by @steve-chavez in #5403
   + If you build from source you'll need to ensure `botan` is present as a dependency.
   + Static builds work as usual, they include the `botan` library.
-- The `Prefer` header values `count=planned` and `count=estimated` are disabled by default by @laurenceisla in #2777
+- The `Prefer` header values `count=planned` and `count=estimated` are disabled by default by @laurenceisla, @diogob in #2777
   + To use them, add the options to the config, e.g. `db-count-allowed = exact, planned, estimated`.
 
 ## [16.7] - 2026-12-05

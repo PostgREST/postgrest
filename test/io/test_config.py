@@ -249,3 +249,31 @@ def test_use_legacy_target_names(enabled, defaultenv):
         else:
             assert response.status_code == 400
             assert not has_warning_log and not has_hint_log
+
+
+@pytest.mark.parametrize("db_count_allowed", ["exact", "planned"])
+def test_count_disallowed_warning(db_count_allowed, defaultenv):
+    "Show a warning when (and only when) the prefer header for count is not in db-count-allowed"
+
+    env = {
+        **defaultenv,
+        "PGRST_DB_COUNT_ALLOWED": db_count_allowed,
+    }
+
+    with run(env=env) as postgrest:
+        postgrest.session.get(
+            "/directors", headers={"Prefer": "count=planned, handling=lenient"}
+        )
+
+        output = postgrest.read_stdout(nlines=10)
+
+        log_err_warning = (
+            "WARNING: The 'count=planned' preference is not allowed and was ignored."
+        )
+
+        has_warning_log = any(log_err_warning in line for line in output)
+
+        if db_count_allowed == "exact":
+            assert has_warning_log
+        else:
+            assert not has_warning_log
