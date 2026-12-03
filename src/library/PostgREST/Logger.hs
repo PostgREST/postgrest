@@ -210,11 +210,11 @@ observationMessages = \case
     showOnSingleLine '\n' . T.decodeUtf8 <$> queries
   LegacyTargetNameWarningObs requestMethod requestTarget (warningMsg, warningHints) ->
     [ "WARNING: " <> warningMsg,
-      "Update filters, orders or limits that use " <> warningHints <> " in " <> "`" <> T.decodeUtf8 (requestMethod <> " " <> requestTarget) <> "`"
+      warningHints <> " in " <> "`" <> T.decodeUtf8 (requestMethod <> " " <> requestTarget) <> "`"
     ]
   DisallowedCountWarningObs requestMethod requestTarget (warningMsg, warningHints) ->
     [ "WARNING: " <> warningMsg,
-      warningHints <> " or fix request " <> "`" <> T.decodeUtf8 (requestMethod <> " " <> requestTarget) <> "`"
+      warningHints <> " Alternatively fix the request " <> "`" <> T.decodeUtf8 (requestMethod <> " " <> requestTarget) <> "`"
     ]
   ConfigReadErrorObs usageErr ->
     pure $ "Failed to query database settings for the config parameters." <> jsonMessage usageErr

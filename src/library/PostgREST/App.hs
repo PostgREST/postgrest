@@ -32,7 +32,6 @@ import Data.String (IsString (..), String)
 import GHC.Conc (ThreadStatus (..), threadStatus)
 import GHC.IO.Exception (IOErrorType (..))
 import GHC.Weak
-import Network.HTTP.Types.Header (hVary, hWarning)
 import Network.Wai.Handler.Warp
   ( defaultSettings
   , setBeforeMainLoop
@@ -58,7 +57,6 @@ import Network.Wai.Handler.Warp qualified as Warp
 import Network.Wai.Header qualified as WaiHeader
 
 import PostgREST.ApiRequest (ApiRequest (..), RequestValues (..))
-import PostgREST.ApiRequest.Preferences (disallowedCount)
 import PostgREST.AppState (AppState)
 import PostgREST.AppState.Reload (runListener)
 import PostgREST.Auth.Types (AuthResult (..))
@@ -237,26 +235,14 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   plan <- timed ctxTimer Plan $ liftEither $ Plan.actionPlan iAction conf apiReq sCache
 
   let
-    maybeDisallowedCountWarning =
-      case disallowedCount iPreferences of
-        Just countPref ->
-          let countText = T.decodeUtf8Lenient countPref
-          in  Just ("The '" <> countText <> "' preference is not allowed and was ignored.", "Add '" <> countText <> "' to the db-count-allowed config to enable it.")
-        Nothing -> Nothing
-    warnings = Plan.legacyWarnings plan
-    shouldShowWarnings = configUrlUseLegacyTargetNames && not (null warnings)
-    maybeLegacyWarning =
-      if shouldShowWarnings then
-        Just
-          ( "Embedded resource was referenced by relation name even though it has an alias. This is deprecated and will stop working in a future release.",
-            let replacement (relName, alias) = "`" <> relName <> "` to `" <> alias <> "`" in T.intercalate ", " (replacement <$> warnings)
-          )
-      else
-        Nothing
-    maybeLegacyWarningObservation = LegacyTargetNameWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeLegacyWarning -- TODO maybe store rawQueryString in RequestValues for consistency
-    maybeDisallowedCountWarningObservation = DisallowedCountWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeDisallowedCountWarning
-  traverse_ (liftIO . observer) maybeLegacyWarningObservation
-  traverse_ (liftIO . observer) maybeDisallowedCountWarningObservation
+    maybeLegacyWarning = Plan.legacyWarning conf plan
+    maybeDisallowedCountWarning = Plan.disallowedCountWarning iPreferences
+    warningObservations =
+      catMaybes
+        [ LegacyTargetNameWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeLegacyWarning, -- TODO maybe store rawQueryString in RequestValues for consistency
+          DisallowedCountWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeDisallowedCountWarning
+        ]
+  traverse_ (liftIO . observer) warningObservations
   let
     mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
     tx = MainTx.mainTx mainQ conf authResult apiReq plan sCache
@@ -284,35 +270,12 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
     liftIO $ obsQuery status'
     liftEither response
 
-  let
-    varyHeaderIfNotPresent = [varyHeader | not $ varyHeaderPresent (Response.pgrstHeaders resp)]
-    additionalHeaders = varyHeaderIfNotPresent <> legacyWarningHeaders maybeLegacyWarning <> warningHeader maybeDisallowedCountWarning
-    responseWithAllHeaders = addHeaders additionalHeaders resp
+  let responseWithAllHeaders = Response.addWarningAndVaryHeaders prettyVersion (catMaybes [maybeLegacyWarning, maybeDisallowedCountWarning]) resp
   return $ toWaiResponse responseWithAllHeaders
   where
-    addHeaders :: [HTTP.Header] -> Response.PgrstResponse -> Response.PgrstResponse
-    addHeaders headers (Response.PgrstResponse st hdrs bod) =
-      Response.PgrstResponse st (hdrs ++ headers) bod
-
     toWaiResponse :: Response.PgrstResponse -> Wai.Response
     toWaiResponse (Response.PgrstResponse st hdrs bod) =
       Wai.responseLBS st hdrs bod
-
-    varyHeader :: HTTP.Header
-    varyHeader = (hVary, "Accept, Prefer, Range")
-
-    varyHeaderPresent :: [HTTP.Header] -> Bool
-    varyHeaderPresent = any (\(h, _v) -> h == hVary)
-
-    legacyWarningHeaders :: Maybe (Text, Text) -> [HTTP.Header]
-    legacyWarningHeaders Nothing = []
-    legacyWarningHeaders (Just (msg, hint)) = warningHeader $ Just (msg, "Update " <> hint <> " in query string filters, orders or limits.")
-
-    warningHeader :: Maybe (Text, Text) -> [HTTP.Header]
-    warningHeader Nothing = []
-    warningHeader (Just (msg, hint)) =
-      let pgrstVer = "PostgRESTv" <> BS.filter (/= ' ') prettyVersion
-      in  [(hWarning, "299 " <> pgrstVer <> " \"" <> encodeUtf8 (msg <> " " <> hint) <> "\"")]
 
 traceHeaderMiddleware :: AppState -> Wai.Middleware
 traceHeaderMiddleware appState app req respond = do
