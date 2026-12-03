@@ -58,6 +58,7 @@ import Network.Wai.Handler.Warp qualified as Warp
 import Network.Wai.Header qualified as WaiHeader
 
 import PostgREST.ApiRequest (ApiRequest (..), RequestValues (..))
+import PostgREST.ApiRequest.Preferences (disallowedCount)
 import PostgREST.AppState (AppState)
 import PostgREST.AppState.Reload (runListener)
 import PostgREST.Auth.Types (AuthResult (..))
@@ -236,6 +237,12 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   plan <- timed ctxTimer Plan $ liftEither $ Plan.actionPlan iAction conf apiReq sCache
 
   let
+    maybeDisallowedCountWarning =
+      case disallowedCount iPreferences of
+        Just countPref ->
+          let countText = T.decodeUtf8Lenient countPref
+          in  Just ("The '" <> countText <> "' preference is not allowed and was ignored.", "Add '" <> countText <> "' to the db-count-allowed config to enable it.")
+        Nothing -> Nothing
     warnings = Plan.legacyWarnings plan
     shouldShowWarnings = configUrlUseLegacyTargetNames && not (null warnings)
     maybeLegacyWarning =
@@ -277,7 +284,7 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
 
   let
     varyHeaderIfNotPresent = [varyHeader | not $ varyHeaderPresent (Response.pgrstHeaders resp)]
-    additionalHeaders = varyHeaderIfNotPresent <> legacyWarningHeaders maybeLegacyWarning
+    additionalHeaders = varyHeaderIfNotPresent <> legacyWarningHeaders maybeLegacyWarning <> warningHeader maybeDisallowedCountWarning
     responseWithAllHeaders = addHeaders additionalHeaders resp
   return $ toWaiResponse responseWithAllHeaders
   where
