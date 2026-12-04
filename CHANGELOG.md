@@ -23,6 +23,7 @@ All notable changes to this project will be documented in this file. From versio
   + `ES256` is ~9x faster, `ES384` and `ES512` are ~7.5x faster according to our benchmarks.
 - Fix transaction staying aborted on COMMIT failure by @steve-chavez in #5391
 - Execute all the queries of a transaction in pipeline mode, configurable with `db-pipeline-mode` by @QuChen88 in #5253
+- Remove FreeBSD-x86-64 build release artifact in favor of the one provided by [FreshPorts](https://www.freshports.org/www/hs-postgrest).
 
 ### Migration to v18
 
