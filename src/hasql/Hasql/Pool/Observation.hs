@@ -1,7 +1,6 @@
--- | Interface for processing observations of the status of the pool.
---
--- Provides a flexible mechanism for monitoring the healthiness of the pool via logs and metrics without any opinionated choices on the actual monitoring technologies.
--- Specific interpreters are encouraged to be created as extension libraries.
+-- |
+-- Module      : Hasql.Pool.Observation
+-- Description : Events for metrics and logging.
 module Hasql.Pool.Observation where
 
 import Hasql.Pool.Prelude
