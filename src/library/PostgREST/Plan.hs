@@ -22,7 +22,8 @@ module PostgREST.Plan
   , InspectPlan (..)
   , InfoPlan (..)
   , CrudPlan (..)
-  , legacyWarnings
+  , legacyWarning
+  , disallowedCountWarning
   , addNullEmbedFilters
   )
 where
@@ -38,6 +39,7 @@ import Data.HashMap.Strict.InsOrd qualified as HMI
 import Data.List qualified as L
 import Data.Set qualified as S
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as T
 
 import PostgREST.ApiRequest (ApiRequest (..))
 import PostgREST.ApiRequest.Preferences
@@ -74,7 +76,7 @@ import PostgREST.Catalog.Table
   , tableColumnsList
   , tablePKCols
   )
-import PostgREST.Config (AppConfig (..))
+import PostgREST.Config (AppConfig (..), dumpDbCount)
 import PostgREST.Error
   ( ApiRequestError (..)
   , Error (..)
@@ -169,17 +171,37 @@ data InfoPlan
   | RoutineInfoPlan Routine -- info about function
   | SchemaInfoPlan -- info about schema cache
 
-legacyWarnings :: ActionPlan -> [(Text, Text)]
-legacyWarnings (NoDb _) = []
-legacyWarnings (Db dbPlan) =
-  case dbPlan of
-    DbCrud _ crudPlan ->
-      readPlanWarnings $ case crudPlan of
-        WrappedReadPlan{wrReadPlan} -> wrReadPlan
-        MutateReadPlan{mrReadPlan} -> mrReadPlan
-        CallReadPlan{crReadPlan} -> crReadPlan
-    MayUseDb _ -> []
+disallowedCountWarning :: AppConfig -> Preferences -> Maybe (Text, Text)
+disallowedCountWarning AppConfig{configDbCountAllowed} preferences =
+  case disallowedCount preferences of
+    Just countPref ->
+      let allowed = T.intercalate "' or 'count=" (dumpDbCount <$> configDbCountAllowed)
+      in  Just ("The '" <> T.decodeUtf8Lenient countPref <> "' preference is not allowed and was ignored.", "Change to 'count=" <> allowed <> "' to get the count.")
+    Nothing -> Nothing
+
+legacyWarning :: AppConfig -> ActionPlan -> Maybe (Text, Text)
+legacyWarning _ (NoDb _) = Nothing
+legacyWarning config (Db dbPlan) =
+  if shouldShowWarnings then
+    Just
+      ( "Embedded resource was referenced by relation name even though it has an alias. This is deprecated and will stop working in a future release.",
+        let
+          replacement (relName, alias) = "`" <> relName <> "` to `" <> alias <> "`"
+          hint = T.intercalate ", " (replacement <$> warnings)
+        in
+          "Update filters, orders or limits that use " <> hint
+      )
+  else
+    Nothing
   where
+    shouldShowWarnings = configUrlUseLegacyTargetNames config && not (null warnings)
+    warnings = case dbPlan of
+      DbCrud _ crudPlan ->
+        readPlanWarnings $ case crudPlan of
+          WrappedReadPlan{wrReadPlan} -> wrReadPlan
+          MutateReadPlan{mrReadPlan} -> mrReadPlan
+          CallReadPlan{crReadPlan} -> crReadPlan
+      MayUseDb _ -> []
     readPlanWarnings :: ReadPlanTree -> [(Text, Text)]
     readPlanWarnings (Node rp forest) =
       maybeToList (readPlanWarning rp) <> foldMap readPlanWarnings forest
