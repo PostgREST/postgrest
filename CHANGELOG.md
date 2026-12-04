@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file. From versio
 - Fix transaction staying aborted on COMMIT failure by @steve-chavez in #5391
 - Execute all the queries of a transaction in pipeline mode, configurable with `db-pipeline-mode` by @QuChen88 in #5253
 - Fix `Retry-After` header always responding with `0` by @taimoorzaeem in #5437
+- Fix `in.("")` matching no rows instead of rows with an empty string by @spydon in #5451
 
 ### Migration to v18
 
