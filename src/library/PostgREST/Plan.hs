@@ -76,7 +76,7 @@ import PostgREST.Catalog.Table
   , tableColumnsList
   , tablePKCols
   )
-import PostgREST.Config (AppConfig (..))
+import PostgREST.Config (AppConfig (..), dumpDbCount)
 import PostgREST.Error
   ( ApiRequestError (..)
   , Error (..)
@@ -171,11 +171,12 @@ data InfoPlan
   | RoutineInfoPlan Routine -- info about function
   | SchemaInfoPlan -- info about schema cache
 
-disallowedCountWarning :: Preferences -> Maybe (Text, Text)
-disallowedCountWarning preferences =
+disallowedCountWarning :: AppConfig -> Preferences -> Maybe (Text, Text)
+disallowedCountWarning AppConfig{configDbCountAllowed} preferences =
   case disallowedCount preferences of
     Just countPref ->
-      Just ("The '" <> T.decodeUtf8Lenient countPref <> "' preference is not allowed and was ignored.", "Change the db-count-allowed config to enable it.")
+      let allowed = T.intercalate "' or 'count=" (dumpDbCount <$> configDbCountAllowed)
+      in  Just ("The '" <> T.decodeUtf8Lenient countPref <> "' preference is not allowed and was ignored.", "Change to 'count=" <> allowed <> "' to get the count.")
     Nothing -> Nothing
 
 legacyWarning :: AppConfig -> ActionPlan -> Maybe (Text, Text)

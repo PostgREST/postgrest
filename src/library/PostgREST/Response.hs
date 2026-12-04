@@ -65,15 +65,13 @@ addWarningAndVaryHeaders :: ByteString -> [(Text, Text)] -> PgrstResponse -> Pgr
 addWarningAndVaryHeaders prettyVersion warnings (PgrstResponse st hdrs bod) =
   PgrstResponse st (hdrs ++ additionalHeaders) bod
   where
-    varyHeaderIfNotPresent = [varyHeader | not $ varyHeaderPresent hdrs]
+    varyHeaderIfNotPresent = [(HTTP.hVary, "Accept, Prefer, Range") | not $ varyHeaderPresent hdrs]
     additionalHeaders = varyHeaderIfNotPresent <> (warningHeader <$> warnings)
+
     warningHeader :: (Text, Text) -> HTTP.Header
     warningHeader (msg, hint) =
       let pgrstVer = "PostgRESTv" <> BS.filter (/= ' ') prettyVersion
       in  (HTTP.hWarning, "299 " <> pgrstVer <> " \"" <> encodeUtf8 (msg <> " " <> hint) <> "\"")
-
-    varyHeader :: HTTP.Header
-    varyHeader = (HTTP.hVary, "Accept, Prefer, Range")
 
     varyHeaderPresent :: [HTTP.Header] -> Bool
     varyHeaderPresent = any (\(h, _v) -> h == HTTP.hVary)

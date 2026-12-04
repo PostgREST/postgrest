@@ -236,11 +236,11 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
 
   let
     maybeLegacyWarning = Plan.legacyWarning conf plan
-    maybeDisallowedCountWarning = Plan.disallowedCountWarning iPreferences
+    maybeDisallowedCountWarning = Plan.disallowedCountWarning conf iPreferences
     warningObservations =
       catMaybes
         [ LegacyTargetNameWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeLegacyWarning, -- TODO maybe store rawQueryString in RequestValues for consistency
-          DisallowedCountWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeDisallowedCountWarning
+          DisallowedCountWarningObs . fst <$> maybeDisallowedCountWarning
         ]
   traverse_ (liftIO . observer) warningObservations
   let
