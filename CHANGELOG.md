@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. From versio
 
 ## Unreleased
 
+## [16.7] - 2026-12-05
+
 ### Changes
 
 - Fix leaking of table names by removing `hint` from `PGRST205` error by @taimoorzaeem in #5408
