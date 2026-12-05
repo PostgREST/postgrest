@@ -21,10 +21,8 @@ All notable changes to this project will be documented in this file. From versio
 - Add `pgrst_schema_cache_last_reload_successful` metric to `/metrics` endpoint by @taimoorzaeem in #4971
 - Improve JWT verification for the EcDSA algorithms by @steve-chavez, @taimoorzaeem in #5403, #5428
   + `ES256` is ~9x faster, `ES384` and `ES512` are ~7.5x faster according to our benchmarks.
-- Fix leaking of table names by removing `hint` from `PGRST205` error by @taimoorzaeem in #5408
 - Fix transaction staying aborted on COMMIT failure by @steve-chavez in #5391
 - Execute all the queries of a transaction in pipeline mode, configurable with `db-pipeline-mode` by @QuChen88 in #5253
-- Fix `Retry-After` header always responding with `0` by @taimoorzaeem in #5437
 
 ### Migration to v18
 
@@ -33,6 +31,13 @@ All notable changes to this project will be documented in this file. From versio
 - JWT verification now uses the `botan` C++ library by @steve-chavez in #5403
   + If you build from source you'll need to ensure `botan` is present as a dependency.
   + Static builds work as usual, they include the `botan` library.
+
+## [16.7] - 2026-12-05
+
+### Changes
+
+- Fix leaking of table names by removing `hint` from `PGRST205` error by @taimoorzaeem in #5408
+- Fix `Retry-After` header always responding with `0` by @taimoorzaeem in #5437
 
 ## [16.6] - 2026-11-16
 
