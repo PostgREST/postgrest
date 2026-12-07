@@ -253,6 +253,7 @@ shouldExplainCount prefCount =
 
 -- | Returns the count preference that is not present in db-count-allowed
 disallowedCount :: Preferences -> Maybe ByteString
+disallowedCount Preferences{invalidPrefs = []} = Nothing
 disallowedCount prefs =
   find (`elem` invalidPrefs prefs) $
     toHeaderValue <$> [ExactCount, PlannedCount, EstimatedCount]
