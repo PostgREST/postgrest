@@ -22,15 +22,15 @@ import Jose.Jwa qualified as JWT
 import Jose.Jws qualified as JWT
 import Jose.Jwt qualified as JWT
 
-import PostgREST.Config (
-    AppConfig (..),
-    DBCount (..),
-    LogLevel (..),
-    OpenAPIMode (..),
-    Verbosity (..),
-    defaultRoleJSPathKey,
-    parseSecret,
- )
+import PostgREST.Config
+  ( AppConfig (..)
+  , DBCount (..)
+  , LogLevel (..)
+  , OpenAPIMode (..)
+  , Verbosity (..)
+  , defaultRoleJSPathKey
+  , parseSecret
+  )
 import PostgREST.Observation (Observation (..))
 
 import PostgREST.AppState qualified as AppState
@@ -39,23 +39,23 @@ import PostgREST.Metrics qualified as Metrics
 -- helpers used to produce observation diagnostics in waitForObs
 -- Implementing the Show instance for Observation is hard due to having many different parameters so instead we use generic programming (`conName`) to obtain the constructor name as `Text`
 class HasConstructor f where
-    genericConstrName :: f x -> Text
+  genericConstrName :: f x -> Text
 
 instance (HasConstructor f) => HasConstructor (D1 c f) where
-    genericConstrName (M1 x) = genericConstrName x
+  genericConstrName (M1 x) = genericConstrName x
 
 instance (HasConstructor x, HasConstructor y) => HasConstructor (x :+: y) where
-    genericConstrName (L1 l) = genericConstrName l
-    genericConstrName (R1 r) = genericConstrName r
+  genericConstrName (L1 l) = genericConstrName l
+  genericConstrName (R1 r) = genericConstrName r
 
 instance (Constructor c) => HasConstructor (C1 c f) where
-    genericConstrName = T.pack . conName
+  genericConstrName = T.pack . conName
 
 data SpecState = SpecState
-    { specAppState :: AppState.AppState
-    , specMetrics :: Metrics.MetricsState
-    , specObsChan :: ObsChan
-    }
+  { specAppState :: AppState.AppState,
+    specMetrics :: Metrics.MetricsState,
+    specObsChan :: ObsChan
+  }
 
 data StateCheck st m = forall a. StateCheck (st -> (String, m a)) (a -> a -> Expectation)
 
@@ -68,79 +68,79 @@ constrName = genericConstrName . from
 
 baseCfg :: AppConfig
 baseCfg =
-    let secret = encodeUtf8 "reallyreallyreallyreallyverysafe"
-     in AppConfig
-            { configAppSettings = []
-            , configClientErrorVerbosity = Verbose
-            , configDbAggregates = False
-            , configDbAnonRole = Just "postgrest_test_anonymous"
-            , configDbChannel = mempty
-            , configDbChannelEnabled = True
-            , configDbExtraSearchPath = []
-            , configDbCountAllowed = [DBCountExact]
-            , configDbHoistedTxSettings = ["default_transaction_isolation", "plan_filter.statement_cost_limit", "statement_timeout"]
-            , configDbMaxRows = Nothing
-            , configDbPipelineMode = True
-            , configDbPlanEnabled = False
-            , configDbPoolSize = 10
-            , configDbPoolAcquisitionTimeout = 10
-            , configDbPoolMaxLifetime = 1800
-            , configDbPoolMaxIdletime = 600
-            , configDbPoolAutomaticRecovery = True
-            , configDbPreRequest = Nothing
-            , configDbPreparedStatements = True
-            , configDbRootSpec = Nothing
-            , configDbSchemas = fromList ["test"]
-            , configDbConfig = False
-            , configDbPreConfig = Nothing
-            , configDbUri = "postgresql://"
-            , configFilePath = Nothing
-            , configJWKS = rightToMaybe $ parseSecret secret
-            , configJwtAudience = Nothing
-            , configJwtRoleClaimKey = defaultRoleJSPathKey
-            , configJwtSecret = Just secret
-            , configJwtSecretIsBase64 = False
-            , configJwtCacheMaxEntries = 10
-            , configLogLevel = LogCrit
-            , configLogQuery = False
-            , configOpenApiMode = OAFollowPriv
-            , configOpenApiSecurityActive = False
-            , configOpenApiServerProxyUri = Nothing
-            , configServerCorsAllowedOrigins = []
-            , configServerHost = "localhost"
-            , configServerPort = 3000
-            , configServerReusePort = False
-            , configServerTraceHeader = Nothing
-            , configServerUnixSocket = Nothing
-            , configServerUnixSocketMode = 432
-            , configDbTxAllowOverride = True
-            , configDbTxRollbackAll = True
-            , configAdminServerHost = "localhost"
-            , configAdminServerPort = Nothing
-            , configAdminServerUnixSocket = Nothing
-            , configAdminServerUnixSocketMode = 432
-            , configRoleSettings = mempty
-            , configRoleIsoLvl = mempty
-            , configInternalSCQuerySleepFst = Nothing
-            , configInternalSCQuerySleepSnd = Nothing
-            , configServerTimingEnabled = True
-            , configUrlUseLegacyTargetNames = True
-            }
+  let secret = encodeUtf8 "reallyreallyreallyreallyverysafe"
+  in  AppConfig
+        { configAppSettings = [],
+          configClientErrorVerbosity = Verbose,
+          configDbAggregates = False,
+          configDbAnonRole = Just "postgrest_test_anonymous",
+          configDbChannel = mempty,
+          configDbChannelEnabled = True,
+          configDbExtraSearchPath = [],
+          configDbCountAllowed = [DBCountExact],
+          configDbHoistedTxSettings = ["default_transaction_isolation", "plan_filter.statement_cost_limit", "statement_timeout"],
+          configDbMaxRows = Nothing,
+          configDbPipelineMode = True,
+          configDbPlanEnabled = False,
+          configDbPoolSize = 10,
+          configDbPoolAcquisitionTimeout = 10,
+          configDbPoolMaxLifetime = 1800,
+          configDbPoolMaxIdletime = 600,
+          configDbPoolAutomaticRecovery = True,
+          configDbPreRequest = Nothing,
+          configDbPreparedStatements = True,
+          configDbRootSpec = Nothing,
+          configDbSchemas = fromList ["test"],
+          configDbConfig = False,
+          configDbPreConfig = Nothing,
+          configDbUri = "postgresql://",
+          configFilePath = Nothing,
+          configJWKS = rightToMaybe $ parseSecret secret,
+          configJwtAudience = Nothing,
+          configJwtRoleClaimKey = defaultRoleJSPathKey,
+          configJwtSecret = Just secret,
+          configJwtSecretIsBase64 = False,
+          configJwtCacheMaxEntries = 10,
+          configLogLevel = LogCrit,
+          configLogQuery = False,
+          configOpenApiMode = OAFollowPriv,
+          configOpenApiSecurityActive = False,
+          configOpenApiServerProxyUri = Nothing,
+          configServerCorsAllowedOrigins = [],
+          configServerHost = "localhost",
+          configServerPort = 3000,
+          configServerReusePort = False,
+          configServerTraceHeader = Nothing,
+          configServerUnixSocket = Nothing,
+          configServerUnixSocketMode = 432,
+          configDbTxAllowOverride = True,
+          configDbTxRollbackAll = True,
+          configAdminServerHost = "localhost",
+          configAdminServerPort = Nothing,
+          configAdminServerUnixSocket = Nothing,
+          configAdminServerUnixSocketMode = 432,
+          configRoleSettings = mempty,
+          configRoleIsoLvl = mempty,
+          configInternalSCQuerySleepFst = Nothing,
+          configInternalSCQuerySleepSnd = Nothing,
+          configServerTimingEnabled = True,
+          configUrlUseLegacyTargetNames = True
+        }
 
 testCfg :: AppConfig
 testCfg = baseCfg
 
 testCfgJwtCache :: AppConfig
 testCfgJwtCache =
-    baseCfg
-        { configJwtSecret = Just generateSecret
-        , configJWKS = rightToMaybe $ parseSecret generateSecret
-        , configJwtCacheMaxEntries = 2
-        }
+  baseCfg
+    { configJwtSecret = Just generateSecret,
+      configJWKS = rightToMaybe $ parseSecret generateSecret,
+      configJwtCacheMaxEntries = 2
+    }
 
 authHeader :: BS.ByteString -> BS.ByteString -> Header
 authHeader typ creds =
-    (hAuthorization, typ <> " " <> creds)
+  (hAuthorization, typ <> " " <> creds)
 
 authHeaderJWT :: BS.ByteString -> Header
 authHeaderJWT = authHeader "Bearer"
@@ -150,7 +150,7 @@ generateSecret = B64.decodeLenient "cmVhbGx5cmVhbGx5cmVhbGx5cmVhbGx5dmVyeXNhZmU=
 
 generateJWT :: BL.ByteString -> ByteString
 generateJWT claims =
-    either mempty JWT.unJwt $ JWT.hmacEncode JWT.HS256 generateSecret (BL.toStrict claims)
+  either mempty JWT.unJwt $ JWT.hmacEncode JWT.HS256 generateSecret (BL.toStrict claims)
 
 -- state check helpers
 stateCheck :: (Eq a, Show a) => (c -> m a) -> (st -> (String, c)) -> (a -> a) -> StateCheck st m
@@ -161,9 +161,9 @@ expectField extractValue = stateCheck extractValue ((symbolVal (Proxy @s),) . ge
 
 checkState' :: (MonadIO m, Traversable t) => st -> t (StateCheck st m) -> m b -> m ()
 checkState' initialState checks act = do
-    expectations <- traverse (\(StateCheck g expect) -> let (msg, m) = g initialState in m >>= createExpectation msg m . expect) checks
-    void act
-    sequenceA_ expectations
+  expectations <- traverse (\(StateCheck g expect) -> let (msg, m) = g initialState in m >>= createExpectation msg m . expect) checks
+  void act
+  sequenceA_ expectations
   where
     createExpectation msg metrics expect = pure $ metrics >>= liftIO . annotate msg . expect
 
@@ -177,34 +177,34 @@ expectGaugeFromSampleGroups name = stateCheck (fmap readGauge) (T.unpack name,)
   where
     readGauge :: [SampleGroup] -> Int
     readGauge groups =
-        fromMaybe (panic $ "invalid gauge: " <> name) $ do
-            SampleGroup _ _ samples <- findSamplesByName groups
-            Sample _ _ val <- findSampleValue samples
-            intFromSampleValue val
+      fromMaybe (panic $ "invalid gauge: " <> name) $ do
+        SampleGroup _ _ samples <- findSamplesByName groups
+        Sample _ _ val <- findSampleValue samples
+        intFromSampleValue val
     findSamplesByName = find (\(SampleGroup info _ _) -> metricName info == name)
     findSampleValue = find (\(Sample n _ _) -> n == name)
     intFromSampleValue val = round @Double @Int <$> readMaybe (T.unpack $ decodeUtf8 val)
 
 expectHistogramSatisfy :: forall s st m. (HasField s st Histogram, KnownSymbol s, MonadIO m) => (Map Bucket Int -> Map Bucket Int -> Bool) -> StateCheck st m
 expectHistogramSatisfy predicate =
-    StateCheck
-        ((symbolVal (Proxy @s),) . getHistogram . getField @s)
-        (\beforeAction afterAction -> beforeAction `shouldSatisfy` predicate afterAction)
+  StateCheck
+    ((symbolVal (Proxy @s),) . getHistogram . getField @s)
+    (\beforeAction afterAction -> beforeAction `shouldSatisfy` predicate afterAction)
 
 accumulateUntilTimeout :: Int -> (s -> a -> s) -> s -> IO a -> IO s
 accumulateUntilTimeout t f start act = do
-    tid <- myThreadId
-    -- mask to make sure TimeoutException is not thrown before starting the loop
-    mask $ \unmask -> do
-        -- start timeout thread unmasking exceptions
-        ttid <- forkIOWithUnmask (\unmask' -> unmask' (threadDelay t *> throwTo tid TimeoutException))
-        -- unmask effect
-        unmask (fix (\loop accum -> (act >>= loop . f accum) `onTimeout` pure accum) start)
-            -- make sure we catch timeout if happens before entering the loop
-            `onTimeout` pure start
-            -- make sure timer thread is killed on other exceptions
-            -- so that it won't throw TimeoutException later
-            `onException` killThread ttid
+  tid <- myThreadId
+  -- mask to make sure TimeoutException is not thrown before starting the loop
+  mask $ \unmask -> do
+    -- start timeout thread unmasking exceptions
+    ttid <- forkIOWithUnmask (\unmask' -> unmask' (threadDelay t *> throwTo tid TimeoutException))
+    -- unmask effect
+    unmask (fix (\loop accum -> (act >>= loop . f accum) `onTimeout` pure accum) start)
+      -- make sure we catch timeout if happens before entering the loop
+      `onTimeout` pure start
+      -- make sure timer thread is killed on other exceptions
+      -- so that it won't throw TimeoutException later
+      `onException` killThread ttid
   where
     onTimeout m a = m `catch` \TimeoutException -> a
 
@@ -216,15 +216,15 @@ newObsChan = fmap <$> ObsChan <*> dupChan
 -- that way we report messages since last successful read
 waitForObs :: (HasCallStack) => ObsChan -> Int -> Text -> (Observation -> Maybe a) -> IO ()
 waitForObs (ObsChan orig copy) t msg f =
-    timeout t (readUntil copy *> readUntil orig) >>= maybe failTimeout mempty
+  timeout t (readUntil copy *> readUntil orig) >>= maybe failTimeout mempty
   where
     failTimeout =
-        takeUntilTimeout decisecond (readChan orig)
-            >>= expectationFailure
-                . DL.unlines
-                . fmap show
-                . (failureMessageHeader :)
-                . fmap obsDiagMessage
+      takeUntilTimeout decisecond (readChan orig)
+        >>= expectationFailure
+        . DL.unlines
+        . fmap show
+        . (failureMessageHeader :)
+        . fmap obsDiagMessage
     failureMessageHeader = "Timeout waiting for " <> msg <> " at " <> loc <> ". Remaining observations:"
     readUntil = void . untilM (pure . not . null . f) . readChan
     loc = fromMaybe "(unknown)" . head $ (T.pack . prettySrcLoc . snd <$> getCallStack callStack)
@@ -237,6 +237,6 @@ waitForObs (ObsChan orig copy) t msg f =
 
 obsDiagMessage :: Observation -> Text
 obsDiagMessage = \case
-    (HasqlPoolObs o) -> show o
-    o@(DBListenStart host port name channel) -> constrName o <> show (host, port, name, channel)
-    o -> constrName o
+  (HasqlPoolObs o) -> show o
+  o@(DBListenStart host port name channel) -> constrName o <> show (host, port, name, channel)
+  o -> constrName o
