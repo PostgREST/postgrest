@@ -46,6 +46,7 @@ import Feature.Query.NullsStripSpec qualified
 import Feature.Query.PgSafeUpdateSpec qualified
 import Feature.Query.PlanSpec qualified
 import Feature.Query.PostGISSpec qualified
+import Feature.Query.Preferences.CountSpec qualified
 import Feature.Query.Preferences.HandlingSpec qualified
 import Feature.Query.Preferences.MaxAffectedSpec qualified
 import Feature.Query.Preferences.TimezoneSpec qualified
@@ -159,6 +160,7 @@ main = do
                       ("Feature.Query.PlanSpec.disabledSpec", Feature.Query.PlanSpec.disabledSpec),
                       ("Feature.Query.PlanSpec.spec", Feature.Query.PlanSpec.spec),
                       ("Feature.Query.Preferences.HandlingSpec", Feature.Query.Preferences.HandlingSpec.spec),
+                      ("Feature.Query.Preferences.CountSpec", Feature.Query.Preferences.CountSpec.spec),
                       ("Feature.Query.Preferences.MaxAffectedSpec", Feature.Query.Preferences.MaxAffectedSpec.spec),
                       ("Feature.Query.Preferences.TimezoneSpec", Feature.Query.Preferences.TimezoneSpec.spec),
                       ("Feature.Query.PreparedStatementsSpec.spec", Feature.Query.PreparedStatementsSpec.spec),
@@ -166,8 +168,10 @@ main = do
                       ("Feature.Query.QuerySpec", Feature.Query.QuerySpec.spec actualPgVersion),
                       ("Feature.Query.QuerySpec.specLegacyTargetNames", Feature.Query.QuerySpec.specLegacyTargetNames),
                       ("Feature.Query.RangeSpec", Feature.Query.RangeSpec.spec),
+                      ("Feature.Query.RangeSpec.specCount", Feature.Query.RangeSpec.specCount),
                       ("Feature.Query.RawOutputTypesSpec", Feature.Query.RawOutputTypesSpec.spec),
                       ("Feature.Query.RelatedQueriesSpec", Feature.Query.RelatedQueriesSpec.spec),
+                      ("Feature.Query.RelatedQueriesSpec.specCount", Feature.Query.RelatedQueriesSpec.specCount),
                       ("Feature.Query.RpcSpec", Feature.Query.RpcSpec.spec actualPgVersion),
                       ("Feature.Query.ServerTimingSpec", Feature.Query.ServerTimingSpec.spec),
                       ("Feature.Query.SingularSpec", Feature.Query.SingularSpec.spec),

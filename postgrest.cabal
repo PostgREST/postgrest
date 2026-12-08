@@ -331,6 +331,7 @@ test-suite spec
                       Feature.Query.PlanSpec
                       Feature.Query.PostGISSpec
                       Feature.Query.Preferences.HandlingSpec
+                      Feature.Query.Preferences.CountSpec
                       Feature.Query.Preferences.MaxAffectedSpec
                       Feature.Query.Preferences.TimezoneSpec
                       Feature.Query.PreparedStatementsSpec

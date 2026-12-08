@@ -24,6 +24,7 @@ import Jose.Jwt qualified as JWT
 
 import PostgREST.Config
   ( AppConfig (..)
+  , DBCount (..)
   , LogLevel (..)
   , OpenAPIMode (..)
   , Verbosity (..)
@@ -76,6 +77,7 @@ baseCfg =
           configDbChannel = mempty,
           configDbChannelEnabled = True,
           configDbExtraSearchPath = [],
+          configDbCountAllowed = [DBCountExact],
           configDbHoistedTxSettings = ["default_transaction_isolation", "plan_filter.statement_cost_limit", "statement_timeout"],
           configDbMaxRows = Nothing,
           configDbPipelineMode = True,
