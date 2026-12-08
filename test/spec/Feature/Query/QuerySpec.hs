@@ -1922,6 +1922,20 @@ spec actualPgVersion withConfig = withConfig baseCfg $ do
             matchHeaders = [matchContentTypeJson]
           }
 
+    it "works with an in filter of a quoted empty string" $ do
+      get "/empty_string?string=in.(\"\")&select=id,string"
+        `shouldRespondWith` [json|
+          [{"id":1,"string":""}]
+        |]
+          { matchStatus = 200,
+            matchHeaders = [matchContentTypeJson]
+          }
+      get "/empty_string?string=not.in.(\"\")&select=id,string"
+        `shouldRespondWith` [json| [] |]
+          { matchStatus = 200,
+            matchHeaders = [matchContentTypeJson]
+          }
+
   context "test infinite recursion error 42P17" $
     it "return http status 500" $
       get "/infinite_recursion?select=*"

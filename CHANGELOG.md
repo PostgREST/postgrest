@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file. From versio
 - Execute all the queries of a transaction in pipeline mode, configurable with `db-pipeline-mode` by @QuChen88 in #5253
 - Remove FreeBSD-x86-64 build release artifact in favor of the one provided by [FreshPorts](https://www.freshports.org/www/hs-postgrest).
 - Add `db-count-allowed` config to enable table counts in `Prefer: count=...` header by @laurenceisla, @diogob in #2777
+- Fix `in.("")` matching no rows instead of rows with an empty string by @spydon in #5451
 
 ### Migration to v18
 
