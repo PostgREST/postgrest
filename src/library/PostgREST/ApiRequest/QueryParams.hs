@@ -745,7 +745,10 @@ pSingleVal :: Parser SingleVal
 pSingleVal = toS <$> many anyChar
 
 pListVal :: Parser ListVal
-pListVal = lexeme (char '(') *> pListElement `sepBy1` char ',' <* lexeme (char ')')
+pListVal =
+  lexeme (char '(')
+    *> (lookAhead (char ')') $> [] <|> pListElement `sepBy1` char ',')
+    <* lexeme (char ')')
 
 pListElement :: Parser Text
 pListElement = try (pQuotedValue <* notFollowedBy (noneOf ",)")) <|> (toS <$> many (noneOf ",)"))
