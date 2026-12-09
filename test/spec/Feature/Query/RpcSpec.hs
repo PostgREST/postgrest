@@ -996,6 +996,36 @@ spec actualPgVersion withConfig = do
             { matchStatus = 200,
               matchHeaders = [matchContentTypeJson]
             }
+      it "disallowed preferences should not be set" $
+        request
+          methodPost
+          "/rpc/get_guc_value"
+          [("Prefer", "count=planned")]
+          [json| { "prefix": "request.headers", "name": "prefer" } |]
+          `shouldRespondWith` [json|null|]
+            { matchStatus = 200,
+              matchHeaders = [matchContentTypeJson]
+            }
+      it "duplicate preferences always chose the first value" $
+        request
+          methodPost
+          "/rpc/get_guc_value"
+          [("Prefer", "return=minimal"), ("Prefer", "return=representation")]
+          [json| { "prefix": "request.headers", "name": "prefer" } |]
+          `shouldRespondWith` [json|"return=minimal"|]
+            { matchStatus = 200,
+              matchHeaders = [matchContentTypeJson]
+            }
+      it "preference headers can be merged when they set different preferences" $
+        request
+          methodPost
+          "/rpc/get_guc_value"
+          [("Prefer", "return=minimal"), ("Prefer", "count=exact")]
+          [json| { "prefix": "request.headers", "name": "prefer" } |]
+          `shouldRespondWith` [json|"return=minimal,count=exact"|]
+            { matchStatus = 200,
+              matchHeaders = [matchContentTypeJson]
+            }
       it "current role is available as GUC claim" $
         request
           methodPost

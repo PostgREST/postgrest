@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. From versio
 
 ### Changes
 
+- Fix `Prefer` headers in transaction variables not matching the preferences actually accepted for the request by @diogob in #5464
 - Do not print database warning in logs by @diogob in #5444
 - Fix pool capacity leak by @diogob in #5416, #5420
 - Fix decrement pool waiting before tx execution by @mkleczek, @diogob in #5413

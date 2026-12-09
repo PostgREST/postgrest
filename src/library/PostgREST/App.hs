@@ -226,12 +226,10 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
         liftIO $ observer SchemaCacheEmptyObs
         throwError Error.NoSchemaCacheError
 
-  let prefs = ApiRequest.userPreferences conf req
-
   body <- liftIO $ Wai.strictRequestBody req
   pgVer <- liftIO $ AppState.getPgVersion appState
 
-  (apiReq@ApiRequest{..}, requestValues@RequestValues{..}) <- timed ctxTimer Parse $ liftEither . mapLeft Error.ApiRequestErr $ ApiRequest.userApiRequest conf prefs req body pgVer
+  (apiReq@ApiRequest{..}, requestValues@RequestValues{..}) <- timed ctxTimer Parse $ liftEither . mapLeft Error.ApiRequestErr $ ApiRequest.userApiRequest conf req body pgVer
   plan <- timed ctxTimer Plan $ liftEither $ Plan.actionPlan iAction conf apiReq sCache
 
   let
