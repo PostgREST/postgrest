@@ -46,7 +46,6 @@ import PostgREST.Plan
   )
 import PostgREST.Plan.MutatePlan (MutatePlan (..))
 import PostgREST.Response.GucHeader (GucHeader, unwrapGucHeader)
-import PostgREST.SchemaCache (SchemaCache (..))
 
 import PostgREST.Catalog.Routine qualified as Routine
 import PostgREST.Error qualified as Error
@@ -75,8 +74,8 @@ addWarningAndVaryHeaders prettyVersion warnings (PgrstResponse st hdrs bod) =
     varyHeaderPresent :: [HTTP.Header] -> Bool
     varyHeaderPresent = any (\(h, _v) -> h == HTTP.hVary)
 
-actionResponse :: DbResult -> ApiRequest -> RequestValues -> (Text, Text) -> AppConfig -> SchemaCache -> Either Error.Error PgrstResponse
-actionResponse (DbCrudResult plan@WrappedReadPlan{pMedia, wrHdrsOnly = headersOnly, crudQi = identifier} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues@RequestValues{..} _ AppConfig{..} _ = do
+actionResponse :: DbResult -> ApiRequest -> RequestValues -> (Text, Text) -> AppConfig -> Either Error.Error PgrstResponse
+actionResponse (DbCrudResult plan@WrappedReadPlan{pMedia, wrHdrsOnly = headersOnly, crudQi = identifier} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues@RequestValues{..} _ AppConfig{..} = do
   let
     (status, contentRange) = RangeQuery.rangeStatusHeader vTopLevelRange rsQueryTotal rsTableTotal
     cLHeader = if headersOnly then mempty else [contentLengthHeader bod]
@@ -105,7 +104,7 @@ actionResponse (DbCrudResult plan@WrappedReadPlan{pMedia, wrHdrsOnly = headersOn
   (ovStatus, ovHeaders) <- overrideStatusHeaders rsGucStatus rsGucHeaders status headers
 
   Right $ PgrstResponse ovStatus ovHeaders bod
-actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationCreate, pMedia, crudQi = QualifiedIdentifier{..}} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues _ _ _ = do
+actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationCreate, pMedia, crudQi = QualifiedIdentifier{..}} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues _ _ = do
   let
     prefHeader = prefAppliedHeader $ responsePreferences plan ctxApiRequest
 
@@ -140,7 +139,7 @@ actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationCreate, pM
   (ovStatus, ovHeaders) <- overrideStatusHeaders rsGucStatus rsGucHeaders status $ contentLengthHeader bod : headers'
 
   Right $ PgrstResponse ovStatus ovHeaders bod
-actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationUpdate, pMedia} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues _ _ _ = do
+actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationUpdate, pMedia} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues _ _ = do
   let
     contentRangeHeader =
       Just . RangeQuery.contentRangeH 0 (rsQueryTotal - 1) $
@@ -160,7 +159,7 @@ actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationUpdate, pM
   (ovStatus, ovHeaders) <- overrideStatusHeaders rsGucStatus rsGucHeaders status headers'
 
   Right $ PgrstResponse ovStatus ovHeaders body
-actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationSingleUpsert, pMedia} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues _ _ _ = do
+actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationSingleUpsert, pMedia} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues _ _ = do
   let
     prefHeader = maybeToList . prefAppliedHeader $ responsePreferences plan ctxApiRequest
     lbsBody = LBS.fromStrict rsBody
@@ -178,7 +177,7 @@ actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationSingleUpse
   (ovStatus, ovHeaders) <- overrideStatusHeaders rsGucStatus rsGucHeaders status headers
 
   Right $ PgrstResponse ovStatus ovHeaders body
-actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationDelete, pMedia} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues _ _ _ = do
+actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationDelete, pMedia} RSStandard{..}) ctxApiRequest@ApiRequest{..} requestValues _ _ = do
   let
     contentRangeHeader = RangeQuery.contentRangeH 1 0 $ if shouldCount (preferCount iPreferences) then Just rsQueryTotal else Nothing
     prefHeader = maybeToList . prefAppliedHeader $ responsePreferences plan ctxApiRequest
@@ -193,7 +192,7 @@ actionResponse (DbCrudResult plan@MutateReadPlan{mrMutation = MutationDelete, pM
   (ovStatus, ovHeaders) <- overrideStatusHeaders rsGucStatus rsGucHeaders status headers'
 
   Right $ PgrstResponse ovStatus ovHeaders body
-actionResponse (DbCrudResult plan@CallReadPlan{pMedia, crInvMthd = invMethod, crProc = proc} RSStandard{..}) ctxApiRequest requestValues@RequestValues{..} _ AppConfig{..} _ = do
+actionResponse (DbCrudResult plan@CallReadPlan{pMedia, crInvMthd = invMethod, crProc = proc} RSStandard{..}) ctxApiRequest requestValues@RequestValues{..} _ AppConfig{..} = do
   let
     (status, contentRange) =
       RangeQuery.rangeStatusHeader vTopLevelRange rsQueryTotal rsTableTotal
@@ -221,16 +220,16 @@ actionResponse (DbCrudResult plan@CallReadPlan{pMedia, crInvMthd = invMethod, cr
   (ovStatus, ovHeaders) <- overrideStatusHeaders rsGucStatus rsGucHeaders status' headers'
 
   Right $ PgrstResponse ovStatus ovHeaders body
-actionResponse (DbPlanResult media plan) ctxApiRequest requestValues _ _ _ =
+actionResponse (DbPlanResult media plan) ctxApiRequest requestValues _ _ =
   let body = LBS.fromStrict plan
   in  Right $ PgrstResponse HTTP.status200 (contentLengthHeader body : contentTypeHeaders media ctxApiRequest requestValues) body
-actionResponse (MaybeDbResult InspectPlan{ipHdrsOnly = headersOnly, ipRelationships} body) ApiRequest{..} RequestValues{..} versions conf _ =
+actionResponse (MaybeDbResult InspectPlan{ipHdrsOnly = headersOnly, ipRelationships} body) ApiRequest{..} RequestValues{..} versions conf =
   let
     rsBody = maybe mempty (\(x, y, z) -> if headersOnly then mempty else OpenAPI.encode versions conf ipRelationships x y z) body
     cLHeader = if headersOnly then mempty else [contentLengthHeader rsBody]
   in
     Right $ PgrstResponse HTTP.status200 (MediaType.toContentType MTOpenAPI : cLHeader ++ maybeToList (profileHeader iSchema vNegotiatedByProfile)) rsBody
-actionResponse (NoDbResult (RelInfoPlan tbl)) _ _ _ _ _ = respondInfo $ allowH tbl
+actionResponse (NoDbResult (RelInfoPlan tbl)) _ _ _ _ = respondInfo $ allowH tbl
   where
     allowH table =
       let hasPK = not . null $ tablePKCols table
@@ -240,10 +239,10 @@ actionResponse (NoDbResult (RelInfoPlan tbl)) _ _ _ _ _ = respondInfo $ allowH t
               ++ ["PUT" | tableInsertable table && tableUpdatable table && hasPK]
               ++ ["PATCH" | tableUpdatable table]
               ++ ["DELETE" | tableDeletable table]
-actionResponse (NoDbResult (RoutineInfoPlan proc)) _ _ _ _ _
+actionResponse (NoDbResult (RoutineInfoPlan proc)) _ _ _ _
   | pdVolatility proc == Volatile = respondInfo "OPTIONS,POST"
   | otherwise = respondInfo "OPTIONS,GET,HEAD,POST"
-actionResponse (NoDbResult SchemaInfoPlan) _ _ _ _ _ = respondInfo "OPTIONS,GET,HEAD"
+actionResponse (NoDbResult SchemaInfoPlan) _ _ _ _ = respondInfo "OPTIONS,GET,HEAD"
 
 respondInfo :: ByteString -> Either Error.Error PgrstResponse
 respondInfo allowHeader =
