@@ -3,8 +3,6 @@
 -- |
 -- Module      : PostgREST.Query
 -- Description : PostgREST query building
---
--- TODO: This module shouldn't depend on SchemaCache: once OpenAPI is removed, this can be done
 module PostgREST.Query
   ( mainQuery
   , MainQuery (..)
