@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. From versio
 
 ## Unreleased
 
+## [16.8] - 2026-12-10
+
 ### Changes
 
 - Fix `in.("")` matching no rows instead of rows with an empty string by @spydon in #5451
