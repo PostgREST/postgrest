@@ -245,7 +245,7 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   traverse_ (liftIO . observer) warningObservations
   let
     mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
-    tx = MainTx.mainTx mainQ conf authResult apiReq plan sCache
+    tx = MainTx.mainTx mainQ conf authResult apiReq plan
     obsQuery s = when configLogQuery $ observer $ QueryObs mainQ s
 
   txResult <- timed ctxTimer Transaction $ do
