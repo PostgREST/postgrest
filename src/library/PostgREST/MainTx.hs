@@ -54,7 +54,6 @@ import PostgREST.Plan
   , InspectPlan (..)
   )
 import PostgREST.Query (MainQuery (..))
-import PostgREST.SchemaCache (SchemaCache (..))
 
 import Hasql.Decoders qualified as HD
 import Hasql.DynamicStatements.Statement qualified as SQL
@@ -168,9 +167,9 @@ rollbackRequested AppConfig{configDbTxRollbackAll} ApiRequest{iPreferences = Pre
     shouldCommit = preferTransaction == Just Commit
     shouldRollback = preferTransaction == Just Rollback
 
-mainTx :: MainQuery -> AppConfig -> AuthResult -> ApiRequest -> ActionPlan -> SchemaCache -> MainTx
-mainTx _ _ _ _ (NoDb x) _ = NoDbTx $ NoDbResult x
-mainTx genQ conf@AppConfig{configDbPipelineMode} AuthResult{authRole} apiReq (Db plan) sCache =
+mainTx :: MainQuery -> AppConfig -> AuthResult -> ApiRequest -> ActionPlan -> MainTx
+mainTx _ _ _ _ (NoDb x) = NoDbTx $ NoDbResult x
+mainTx genQ conf@AppConfig{configDbPipelineMode} AuthResult{authRole} apiReq (Db plan) =
   DbTx $
     if configDbPipelineMode then
       if terminatorIsStatic then
@@ -186,7 +185,7 @@ mainTx genQ conf@AppConfig{configDbPipelineMode} AuthResult{authRole} apiReq (Db
     wantRollback = rollbackRequested conf apiReq
 
     body :: (StatementRunner t) => t (Either Error DbResult, TxEnd)
-    body = dbBody genQ plan conf apiReq sCache steps wantRollback
+    body = dbBody genQ plan conf apiReq steps wantRollback
 
     -- The terminator can share the batch whenever the choice between COMMIT and
     -- ABORT cannot depend on a result, which is exactly when no check inspects the
@@ -227,11 +226,10 @@ dbBody
   -> DbActionPlan
   -> AppConfig
   -> ApiRequest
-  -> SchemaCache
   -> [ResultStep]
   -> Bool
   -> t (Either Error DbResult, TxEnd)
-dbBody MainQuery{..} actPlan AppConfig{..} ApiRequest{iPreferences = Preferences{..}} sCache steps wantRollback =
+dbBody MainQuery{..} actPlan AppConfig{..} ApiRequest{iPreferences = Preferences{..}} steps wantRollback =
   runStatement (dynStmt mqTxVars HD.noResult)
     *> traverse_ (\q -> runStatement $ dynStmt q HD.noResult) mqPreReq
     *> planBody
@@ -283,25 +281,23 @@ dbBody MainQuery{..} actPlan AppConfig{..} ApiRequest{iPreferences = Preferences
 
     -- The three privilege queries are independent of each other, so they batch
     -- together into the same round trip as the rest of the request.
-    openApiBody plan@InspectPlan{ipSchema = tSchema} = case configOpenApiMode of
+    openApiBody plan@InspectPlan{ipTables, ipRoutines} = case configOpenApiMode of
       OAFollowPriv ->
         ( \tableAccess accFuncs schDesc ->
-            let tbls = HM.filterWithKey (\qi _ -> S.member qi tableAccess) $ SchemaCache.dbTables sCache
+            let tbls = HM.filterWithKey (\qi _ -> S.member qi tableAccess) ipTables
             in  inspected plan $ Just (tbls, accFuncs, schDesc)
         )
           <$> runStatement (dynStmt tblsQ decodeAccessibleIdentifiers)
           <*> runStatement (dynStmt funcsQ SchemaCache.decodeFuncs)
           <*> runStatement (dynStmt schQ decodeSchemaDesc)
       OAIgnorePriv ->
-        (\schDesc -> inspected plan $ Just (inSchema $ SchemaCache.dbTables sCache, inSchema $ SchemaCache.dbRoutines sCache, schDesc))
+        (\schDesc -> inspected plan $ Just (ipTables, ipRoutines, schDesc))
           <$> runStatement (dynStmt schQ decodeSchemaDesc)
       OADisabled ->
         pure $ inspected plan Nothing
       where
         (tblsQ, funcsQ, schQ) = mqOpenAPI
         inspected p = outcome (emptyResultSet Nothing) . MaybeDbResult p
-        inSchema :: HM.HashMap QualifiedIdentifier v -> HM.HashMap QualifiedIdentifier v
-        inSchema = HM.filterWithKey (\(QualifiedIdentifier sch _) _ -> sch == tSchema)
 
 decodeSchemaDesc :: HD.Result (Maybe Text)
 decodeSchemaDesc = join <$> HD.rowMaybe (HH.nullableColumn HD.text)
