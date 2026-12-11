@@ -233,15 +233,6 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   plan <- timed ctxTimer Plan $ liftEither $ Plan.actionPlan iAction conf apiReq sCache
 
   let
-    maybeLegacyWarning = Plan.legacyWarning conf plan
-    maybeDisallowedCountWarning = Plan.disallowedCountWarning conf iPreferences
-    warningObservations =
-      catMaybes
-        [ LegacyTargetNameWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeLegacyWarning, -- TODO maybe store rawQueryString in RequestValues for consistency
-          DisallowedCountWarningObs . fst <$> maybeDisallowedCountWarning
-        ]
-  traverse_ (liftIO . observer) warningObservations
-  let
     mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
     tx = MainTx.mainTx mainQ conf authResult iPreferences plan
     obsQuery s = when configLogQuery $ observer $ QueryObs mainQ s
@@ -268,7 +259,16 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
     liftIO $ obsQuery status'
     liftEither response
 
-  let responseWithAllHeaders = Response.addWarningAndVaryHeaders prettyVersion (catMaybes [maybeLegacyWarning, maybeDisallowedCountWarning]) resp
+  let
+    maybeLegacyWarning = Plan.legacyWarning conf plan
+    maybeDisallowedCountWarning = Plan.disallowedCountWarning conf iPreferences
+    warningObservations =
+      catMaybes
+        [ LegacyTargetNameWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeLegacyWarning, -- TODO maybe store rawQueryString in RequestValues for consistency
+          DisallowedCountWarningObs . fst <$> maybeDisallowedCountWarning
+        ]
+    responseWithAllHeaders = Response.addWarningAndVaryHeaders prettyVersion (catMaybes [maybeLegacyWarning, maybeDisallowedCountWarning]) resp
+  traverse_ (liftIO . observer) warningObservations
   return $ toWaiResponse responseWithAllHeaders
   where
     toWaiResponse :: Response.PgrstResponse -> Wai.Response
