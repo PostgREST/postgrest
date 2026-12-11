@@ -21,7 +21,7 @@ where
 
 import Control.Monad.Except (liftEither)
 import Control.Monad.Writer
-import Data.Either.Combinators (mapLeft, whenLeft)
+import Data.Either.Combinators (mapLeft)
 import Data.IORef (atomicWriteIORef, newIORef, readIORef)
 import Data.Streaming.Network
   ( HostPreference
@@ -61,9 +61,14 @@ import PostgREST.AppState (AppState)
 import PostgREST.AppState.Reload (runListener)
 import PostgREST.Auth.Types (AuthResult (..))
 import PostgREST.Config (AppConfig (..))
+import PostgREST.Config.PgVersion (PgVersion)
 import PostgREST.Error (Error, errorResponseFor)
+import PostgREST.MainTx (DbResult, MainTx)
 import PostgREST.Network (resolveSocketToAddress)
 import PostgREST.Observation (Observation (..))
+import PostgREST.Plan (ActionPlan)
+import PostgREST.Query (MainQuery)
+import PostgREST.Response (PgrstResponse)
 import PostgREST.Response.Performance (Metric (..), NoTimer (..), Timer (..), newServerTimer, serverTimingHeader, timed)
 import PostgREST.SchemaCache (SchemaCache (..))
 import PostgREST.Unix (createAndBindDomainSocket)
@@ -230,8 +235,11 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   pgVer <- liftIO $ AppState.getPgVersion appState
 
   (apiReq@ApiRequest{..}, requestValues@RequestValues{..}) <- timed ctxTimer Parse $ liftEither . mapLeft Error.ApiRequestErr $ ApiRequest.userApiRequest conf req body pgVer
-  plan <- timed ctxTimer Plan $ liftEither $ Plan.actionPlan iAction conf apiReq sCache
 
+  -- plan execution
+  (plan, mainQ, tx) <- planSession pgVer requestValues apiReq sCache
+
+  -- asemble and log warnings
   let
     maybeLegacyWarning = Plan.legacyWarning conf plan
     maybeDisallowedCountWarning = Plan.disallowedCountWarning conf iPreferences
@@ -240,38 +248,46 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
         [ LegacyTargetNameWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeLegacyWarning, -- TODO maybe store rawQueryString in RequestValues for consistency
           DisallowedCountWarningObs . fst <$> maybeDisallowedCountWarning
         ]
+    addWarningAndVaryHeaders = Response.addWarningAndVaryHeaders prettyVersion (catMaybes [maybeLegacyWarning, maybeDisallowedCountWarning])
   traverse_ (liftIO . observer) warningObservations
-  let
-    mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
-    tx = MainTx.mainTx mainQ conf authResult apiReq plan
-    obsQuery s = when configLogQuery $ observer $ QueryObs mainQ s
 
-  txResult <- timed ctxTimer Transaction $ do
-    case tx of
-      MainTx.NoDbTx r -> pure r
-      MainTx.DbTx dbSession -> do
-        dbRes <- liftIO $ AppState.usePool appState dbSession
-        let eitherResp = join $ mapLeft (Error.PgErr . Error.PgError (Just authRole /= configDbAnonRole)) dbRes
-
-        -- TODO: we use obsQuery twice, one here and one below because in case of an error with the usePool above, the request will finish here and return an error message.
-        -- This is because of a combination of ExceptT + our Error module which has Wai.responseLBS.
-        -- This needs refactoring so only the below obsQuery is used.
-        liftIO $ whenLeft eitherResp $ obsQuery . Error.status
-        liftEither eitherResp
-
-  resp <- timed ctxTimer Response $ do
-    let
-      response = Response.actionResponse txResult apiReq requestValues (T.decodeUtf8 prettyVersion, docsVersion) conf
-      status' = either Error.status Response.pgrstStatus response
-
-    -- TODO: see above obsQuery, only this obsQuery should remain after refactoring (because the QueryObs depends on the status)
-    liftIO $ obsQuery status'
-    liftEither response
-
-  let responseWithAllHeaders = Response.addWarningAndVaryHeaders prettyVersion (catMaybes [maybeLegacyWarning, maybeDisallowedCountWarning]) resp
-  return $ toWaiResponse responseWithAllHeaders
+  -- assemble and send response
+  resp <- addWarningAndVaryHeaders <$> (respond apiReq requestValues mainQ =<< execute tx)
+  pure $ toWaiResponse resp
   where
-    toWaiResponse :: Response.PgrstResponse -> Wai.Response
+    planSession :: (MonadError Error m, MonadIO m) => PgVersion -> RequestValues -> ApiRequest -> SchemaCache -> m (ActionPlan, MainQuery, MainTx)
+    planSession pgVer requestValues apiReq sCache = do
+      plan <- timed ctxTimer Plan $ liftEither $ Plan.actionPlan (iAction apiReq) conf apiReq sCache
+      let
+        mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
+        tx = MainTx.mainTx mainQ conf authResult (iPreferences apiReq) plan
+      pure (plan, mainQ, tx)
+    execute :: (MonadError Error m, MonadIO m) => MainTx -> m (Either Error DbResult)
+    execute tx = timed ctxTimer Transaction $
+      case tx of
+        MainTx.NoDbTx r -> pure (Right r)
+        MainTx.DbTx dbSession -> do
+          let
+            executeSession = liftIO $ AppState.usePool appState dbSession
+            isAuthenticated = Just authRole /= configDbAnonRole
+            toError = Error.PgErr . Error.PgError isAuthenticated
+          join . mapLeft toError <$> executeSession
+
+    respond :: (MonadError Error m, MonadIO m) => ApiRequest -> RequestValues -> MainQuery -> Either Error DbResult -> m PgrstResponse
+    respond apiReq requestValues mainQ txResult = do
+      let
+        responseOrError = txResult >>= \r -> Response.actionResponse r apiReq requestValues (T.decodeUtf8 prettyVersion, docsVersion) conf
+        status' = either Error.status Response.pgrstStatus responseOrError
+        -- the response step only happens when the transaction succeeded
+        timeResponse = if isRight txResult then timed ctxTimer Response else identity
+      timeResponse $ do
+        liftIO $ obsQuery mainQ status'
+        liftEither responseOrError
+
+    obsQuery :: MainQuery -> HTTP.Status -> IO ()
+    obsQuery mainQ = when configLogQuery . AppState.getObserver appState . QueryObs mainQ
+
+    toWaiResponse :: PgrstResponse -> Wai.Response
     toWaiResponse (Response.PgrstResponse st hdrs bod) =
       Wai.responseLBS st hdrs bod
 
