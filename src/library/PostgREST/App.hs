@@ -21,7 +21,7 @@ where
 
 import Control.Monad.Except (liftEither)
 import Control.Monad.Writer
-import Data.Either.Combinators (mapLeft, whenLeft)
+import Data.Either.Combinators (mapLeft)
 import Data.IORef (atomicWriteIORef, newIORef, readIORef)
 import Data.Streaming.Network
   ( HostPreference
@@ -64,7 +64,6 @@ import PostgREST.Config (AppConfig (..))
 import PostgREST.Error (Error, errorResponseFor)
 import PostgREST.Network (resolveSocketToAddress)
 import PostgREST.Observation (Observation (..))
-import PostgREST.Response (PgrstResponse (PgrstResponse))
 import PostgREST.Response.Performance (Metric (..), NoTimer (..), Timer (..), newServerTimer, serverTimingHeader, timed)
 import PostgREST.SchemaCache (SchemaCache (..))
 import PostgREST.Unix (createAndBindDomainSocket)
@@ -231,25 +230,24 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   pgVer <- liftIO $ AppState.getPgVersion appState
 
   (apiReq@ApiRequest{..}, requestValues@RequestValues{..}) <- timed ctxTimer Parse $ liftEither . mapLeft Error.ApiRequestErr $ ApiRequest.userApiRequest conf req body pgVer
+
+  -- plan execution
   plan <- timed ctxTimer Plan $ liftEither $ Plan.actionPlan iAction conf apiReq sCache
 
+  -- get executor
   let
     mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
     tx = MainTx.mainTx mainQ conf authResult iPreferences plan
-    obsQuery s = when configLogQuery $ observer $ QueryObs mainQ s
-
-  txResult <- timed ctxTimer Transaction $ do
-    case tx of
-      MainTx.NoDbTx r -> pure r
-      MainTx.DbTx dbSession -> do
-        dbRes <- liftIO $ AppState.usePool appState dbSession
-        let eitherResp = join $ mapLeft (Error.PgErr . Error.PgError (Just authRole /= configDbAnonRole)) dbRes
-
-        -- TODO: we use obsQuery twice, one here and one below because in case of an error with the usePool above, the request will finish here and return an error message.
-        -- This is because of a combination of ExceptT + our Error module which has Wai.responseLBS.
-        -- This needs refactoring so only the below obsQuery is used.
-        liftIO $ whenLeft eitherResp $ obsQuery . Error.status
-        liftEither eitherResp
+    execute :: (MonadError Error m, MonadIO m) => m (Either Error MainTx.DbResult)
+    execute = timed ctxTimer Transaction $
+      case tx of
+        MainTx.NoDbTx r -> pure (Right r)
+        MainTx.DbTx dbSession -> do
+          let
+            executeSession = liftIO $ AppState.usePool appState dbSession
+            isAuthenticated = Just authRole /= configDbAnonRole
+            toError = Error.PgErr . Error.PgError isAuthenticated
+          join . mapLeft toError <$> executeSession
 
   -- asemble and log warnings
   let
@@ -264,18 +262,22 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   traverse_ (liftIO . observer) warningObservations
 
   -- assemble and send response
-  resp <- addWarningAndVaryHeaders <$> respond txResult apiReq requestValues obsQuery
+  resp <- addWarningAndVaryHeaders <$> (respond apiReq requestValues mainQ =<< execute)
   pure $ toWaiResponse resp
   where
-    respond :: (MonadError Error m, MonadIO m) => MainTx.DbResult -> ApiRequest -> RequestValues -> (HTTP.Status -> IO ()) -> m PgrstResponse
-    respond txResult apiReq requestValues obsQuery = do
+    respond :: (MonadError Error m, MonadIO m) => ApiRequest -> RequestValues -> Query.MainQuery -> Either Error MainTx.DbResult -> m Response.PgrstResponse
+    respond apiReq requestValues mainQ txResult = do
       let
-        response = Response.actionResponse txResult apiReq requestValues (T.decodeUtf8 prettyVersion, docsVersion) conf
+        response = txResult >>= \r -> Response.actionResponse r apiReq requestValues (T.decodeUtf8 prettyVersion, docsVersion) conf
         status' = either Error.status Response.pgrstStatus response
-      timed ctxTimer Response $ do
-        -- TODO: see above obsQuery, only this obsQuery should remain after refactoring (because the QueryObs depends on the status)
-        liftIO $ obsQuery status'
+        -- the response step only happens when the transaction succeeded
+        timeResponse = if isRight txResult then timed ctxTimer Response else identity
+      timeResponse $ do
+        liftIO $ obsQuery mainQ status'
         liftEither response
+
+    obsQuery :: Query.MainQuery -> HTTP.Status -> IO ()
+    obsQuery mainQ = when configLogQuery . AppState.getObserver appState . QueryObs mainQ
 
     toWaiResponse :: Response.PgrstResponse -> Wai.Response
     toWaiResponse (Response.PgrstResponse st hdrs bod) =
