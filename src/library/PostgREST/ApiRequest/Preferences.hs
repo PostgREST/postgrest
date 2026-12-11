@@ -310,3 +310,17 @@ newtype PreferMaxAffected = PreferMaxAffected Int64
 
 instance ToHeaderValue PreferMaxAffected where
   toHeaderValue (PreferMaxAffected n) = "max-affected=" <> show n
+
+instance ToHeaderValue Preferences where
+  toHeaderValue p =
+    BS.intercalate "," $
+      catMaybes
+        [ toHeaderValue <$> preferResolution p,
+          toHeaderValue <$> preferRepresentation p,
+          toHeaderValue <$> preferCount p,
+          toHeaderValue <$> preferTransaction p,
+          toHeaderValue <$> preferMissing p,
+          toHeaderValue <$> preferHandling p,
+          toHeaderValue <$> preferTimezone p,
+          toHeaderValue <$> preferMaxAffected p
+        ]

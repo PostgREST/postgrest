@@ -8,7 +8,6 @@ module PostgREST.ApiRequest
   ( ApiRequest (..)
   , RequestValues (..)
   , userApiRequest
-  , userPreferences
   , userBearerAuth
   )
 where
@@ -19,7 +18,7 @@ import Data.Ranged.Ranges
   , rangeIntersection
   , rangeIsEmpty
   )
-import Network.HTTP.Types.Header (RequestHeaders, hAuthorization, hCookie)
+import Network.HTTP.Types.Header (RequestHeaders, hAuthorization, hCookie, hPrefer)
 import Network.Wai (Request (..))
 import Network.Wai.Middleware.HttpAuth (extractBearerAuth)
 import Network.Wai.Parse (parseHttpAccept)
@@ -34,6 +33,7 @@ import Data.Set qualified as S
 import Data.Text.Encoding qualified as T
 
 import PostgREST.ApiRequest.Payload (getPayload)
+import PostgREST.ApiRequest.Preferences (toHeaderValue)
 import PostgREST.ApiRequest.QueryParams (QueryParams (..))
 import PostgREST.ApiRequest.Types
   ( Action (..)
@@ -108,8 +108,8 @@ data RequestValues = RequestValues
   }
 
 -- | Examines HTTP request and translates it into user intent.
-userApiRequest :: AppConfig -> Preferences.Preferences -> Request -> RequestBody -> PgVersion -> Either ApiRequestError (ApiRequest, RequestValues)
-userApiRequest conf prefs req reqBody pgVer = do
+userApiRequest :: AppConfig -> Request -> RequestBody -> PgVersion -> Either ApiRequestError (ApiRequest, RequestValues)
+userApiRequest conf req reqBody pgVer = do
   resource <- getResource conf $ pathInfo req
   (schema, negotiatedByProfile) <- getSchema conf hdrs method
   act <- getAction resource schema method
@@ -149,10 +149,18 @@ userApiRequest conf prefs req reqBody pgVer = do
         }
     )
   where
+    prefs = userPreferences conf req
     method = requestMethod req
     hdrs = requestHeaders req
     lookupHeader = flip lookup hdrs
-    iHdrs = [(CI.foldedCase k, v) | (k, v) <- hdrs, k /= hCookie]
+    iHdrs =
+      HM.toList $
+        HM.fromListWith
+          (\_new old -> old)
+          [(CI.foldedCase k, normalizeHeaderValue k v) | (k, v) <- hdrs, k /= hCookie]
+    -- hPrefer is a special case since it takes into account merging multiple Prefer headers
+    -- as well as db-count-allowed which might ignore some header values
+    normalizeHeaderValue k v = if k == hPrefer then toHeaderValue prefs else v
     iCkies = maybe [] parseCookies $ lookupHeader "Cookie"
     contentMediaType = maybe MTApplicationJSON MediaType.decodeMediaType $ lookupHeader "content-type"
     actIsInvokeSafe x = case x of ActDb (ActRoutine _ (InvRead _)) -> True; _ -> False
