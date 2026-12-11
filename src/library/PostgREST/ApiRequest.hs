@@ -153,7 +153,11 @@ userApiRequest conf req reqBody pgVer = do
     method = requestMethod req
     hdrs = requestHeaders req
     lookupHeader = flip lookup hdrs
-    iHdrs = [(CI.foldedCase k, normalizeHeaderValue k v) | (k, v) <- hdrs, k /= hCookie]
+    iHdrs =
+      HM.toList $
+        HM.fromListWith
+          (\_new old -> old)
+          [(CI.foldedCase k, normalizeHeaderValue k v) | (k, v) <- hdrs, k /= hCookie]
     -- hPrefer is a special case since it takes into account merging multiple Prefer headers
     -- as well as db-count-allowed which might ignore some header values
     normalizeHeaderValue k v = if k == hPrefer then toHeaderValue prefs else v
