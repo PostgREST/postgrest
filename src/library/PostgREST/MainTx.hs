@@ -30,7 +30,6 @@ import Hasql.Transaction.Sessions
   , transactionPipelinedStaticEnd
   , transactionSequential
   )
-import PostgREST.ApiRequest (ApiRequest (..))
 import PostgREST.ApiRequest.Preferences
   ( PreferCount (..)
   , PreferHandling (..)
@@ -122,10 +121,10 @@ applySteps wantRollback steps resultSet = go TxCommit steps
 -- included when the request can actually trip it, so a request with default
 -- preferences carries none -- which is what lets its terminator ride along in the
 -- pipeline.
-resultSteps :: DbActionPlan -> ApiRequest -> [ResultStep]
+resultSteps :: DbActionPlan -> Preferences -> [ResultStep]
 resultSteps (MayUseDb _) _ = []
 resultSteps (DbCrud True _) _ = [MaybeRollback]
-resultSteps (DbCrud _ plan) ApiRequest{iPreferences = Preferences{..}} = case plan of
+resultSteps (DbCrud _ plan) Preferences{..} = case plan of
   WrappedReadPlan{pMedia} -> singular pMedia ++ [MaybeRollback]
   MutateReadPlan{pMedia, mrMutation} -> case mrMutation of
     MutationCreate -> singular pMedia ++ [MaybeRollback]
@@ -160,16 +159,16 @@ resultSteps (DbCrud _ plan) ApiRequest{iPreferences = Preferences{..}} = case pl
       | otherwise = Nothing
 
 -- | Whether the request asked for the transaction to be rolled back.
-rollbackRequested :: AppConfig -> ApiRequest -> Bool
-rollbackRequested AppConfig{configDbTxRollbackAll} ApiRequest{iPreferences = Preferences{..}} =
+rollbackRequested :: AppConfig -> Preferences -> Bool
+rollbackRequested AppConfig{configDbTxRollbackAll} Preferences{..} =
   shouldRollback || (configDbTxRollbackAll && not shouldCommit)
   where
     shouldCommit = preferTransaction == Just Commit
     shouldRollback = preferTransaction == Just Rollback
 
-mainTx :: MainQuery -> AppConfig -> AuthResult -> ApiRequest -> ActionPlan -> MainTx
+mainTx :: MainQuery -> AppConfig -> AuthResult -> Preferences -> ActionPlan -> MainTx
 mainTx _ _ _ _ (NoDb x) = NoDbTx $ NoDbResult x
-mainTx genQ conf@AppConfig{configDbPipelineMode} AuthResult{authRole} apiReq (Db plan) =
+mainTx genQ conf@AppConfig{configDbPipelineMode} AuthResult{authRole} preferences (Db plan) =
   DbTx $
     if configDbPipelineMode then
       if terminatorIsStatic then
@@ -181,11 +180,11 @@ mainTx genQ conf@AppConfig{configDbPipelineMode} AuthResult{authRole} apiReq (Db
   where
     txMode = planTxMode plan
     isoLvl = planIsoLvl conf authRole plan
-    steps = resultSteps plan apiReq
-    wantRollback = rollbackRequested conf apiReq
+    steps = resultSteps plan preferences
+    wantRollback = rollbackRequested conf preferences
 
     body :: (StatementRunner t) => t (Either Error DbResult, TxEnd)
-    body = dbBody genQ plan conf apiReq steps wantRollback
+    body = dbBody genQ plan conf preferences steps wantRollback
 
     -- The terminator can share the batch whenever the choice between COMMIT and
     -- ABORT cannot depend on a result, which is exactly when no check inspects the
@@ -225,11 +224,11 @@ dbBody
   => MainQuery
   -> DbActionPlan
   -> AppConfig
-  -> ApiRequest
+  -> Preferences
   -> [ResultStep]
   -> Bool
   -> t (Either Error DbResult, TxEnd)
-dbBody MainQuery{..} actPlan AppConfig{..} ApiRequest{iPreferences = Preferences{..}} steps wantRollback =
+dbBody MainQuery{..} actPlan AppConfig{..} Preferences{..} steps wantRollback =
   runStatement (dynStmt mqTxVars HD.noResult)
     *> traverse_ (\q -> runStatement $ dynStmt q HD.noResult) mqPreReq
     *> planBody
