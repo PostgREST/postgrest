@@ -30,16 +30,6 @@ Sponsors
 
   .. container:: img-dark
 
-    .. image:: ../static/cybertec-dark.svg
-      :target: https://www.cybertec-postgresql.com/en/?utm_source=postgrest.org&utm_medium=referral&utm_campaign=postgrest
-
-  .. container:: img-light
-
-    .. image:: ../static/cybertec.svg
-      :target: https://www.cybertec-postgresql.com/en/?utm_source=postgrest.org&utm_medium=referral&utm_campaign=postgrest
-
-  .. container:: img-dark
-
     .. image:: ../static/supabase-dark.svg
       :target: https://supabase.com/?utm_source=postgrest%20backers&utm_medium=open%20source%20partner&utm_campaign=postgrest%20backers%20github&utm_term=homepage
 
@@ -58,8 +48,6 @@ Sponsors
     .. image:: ../static/euronodes.svg
       :target: https://www.euronodes.com/postgrest
 
-  |
-
   .. container:: img-dark
 
     .. image:: ../static/neon-dark.jpg
@@ -69,6 +57,8 @@ Sponsors
 
     .. image:: ../static/neon.jpg
       :target: https://neon.com/?utm_source=sponsor&utm_campaign=postgrest
+
+  |
 
   .. container:: img-dark
 
@@ -82,6 +72,9 @@ Sponsors
 
   .. The static/empty.png(created with `convert -size 320x95 xc:#fcfcfc empty.png`) is an ugly workaround
      to create space and center the logos. It's not easy to layout with restructuredText.
+
+  .. image:: _static/empty.png
+    :target: #sponsors
 
   .. image:: _static/empty.png
     :target: #sponsors
