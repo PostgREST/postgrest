@@ -64,6 +64,7 @@ import PostgREST.Config (AppConfig (..))
 import PostgREST.Error (Error, errorResponseFor)
 import PostgREST.Network (resolveSocketToAddress)
 import PostgREST.Observation (Observation (..))
+import PostgREST.Response (PgrstResponse (PgrstResponse))
 import PostgREST.Response.Performance (Metric (..), NoTimer (..), Timer (..), newServerTimer, serverTimingHeader, timed)
 import PostgREST.SchemaCache (SchemaCache (..))
 import PostgREST.Unix (createAndBindDomainSocket)
@@ -250,15 +251,7 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
         liftIO $ whenLeft eitherResp $ obsQuery . Error.status
         liftEither eitherResp
 
-  resp <- timed ctxTimer Response $ do
-    let
-      response = Response.actionResponse txResult apiReq requestValues (T.decodeUtf8 prettyVersion, docsVersion) conf
-      status' = either Error.status Response.pgrstStatus response
-
-    -- TODO: see above obsQuery, only this obsQuery should remain after refactoring (because the QueryObs depends on the status)
-    liftIO $ obsQuery status'
-    liftEither response
-
+  -- asemble and log warnings
   let
     maybeLegacyWarning = Plan.legacyWarning conf plan
     maybeDisallowedCountWarning = Plan.disallowedCountWarning conf iPreferences
@@ -267,10 +260,23 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
         [ LegacyTargetNameWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeLegacyWarning, -- TODO maybe store rawQueryString in RequestValues for consistency
           DisallowedCountWarningObs . fst <$> maybeDisallowedCountWarning
         ]
-    responseWithAllHeaders = Response.addWarningAndVaryHeaders prettyVersion (catMaybes [maybeLegacyWarning, maybeDisallowedCountWarning]) resp
+    addWarningAndVaryHeaders = Response.addWarningAndVaryHeaders prettyVersion (catMaybes [maybeLegacyWarning, maybeDisallowedCountWarning])
   traverse_ (liftIO . observer) warningObservations
-  return $ toWaiResponse responseWithAllHeaders
+
+  -- assemble and send response
+  resp <- addWarningAndVaryHeaders <$> respond txResult apiReq requestValues obsQuery
+  pure $ toWaiResponse resp
   where
+    respond :: (MonadError Error m, MonadIO m) => MainTx.DbResult -> ApiRequest -> RequestValues -> (HTTP.Status -> IO ()) -> m PgrstResponse
+    respond txResult apiReq requestValues obsQuery = do
+      let
+        response = Response.actionResponse txResult apiReq requestValues (T.decodeUtf8 prettyVersion, docsVersion) conf
+        status' = either Error.status Response.pgrstStatus response
+      timed ctxTimer Response $ do
+        -- TODO: see above obsQuery, only this obsQuery should remain after refactoring (because the QueryObs depends on the status)
+        liftIO $ obsQuery status'
+        liftEither response
+
     toWaiResponse :: Response.PgrstResponse -> Wai.Response
     toWaiResponse (Response.PgrstResponse st hdrs bod) =
       Wai.responseLBS st hdrs bod
