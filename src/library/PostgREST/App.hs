@@ -61,6 +61,7 @@ import PostgREST.AppState (AppState)
 import PostgREST.AppState.Reload (runListener)
 import PostgREST.Auth.Types (AuthResult (..))
 import PostgREST.Config (AppConfig (..))
+import PostgREST.Config.PgVersion (PgVersion)
 import PostgREST.Error (Error, errorResponseFor)
 import PostgREST.Network (resolveSocketToAddress)
 import PostgREST.Observation (Observation (..))
@@ -232,12 +233,7 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   (apiReq@ApiRequest{..}, requestValues@RequestValues{..}) <- timed ctxTimer Parse $ liftEither . mapLeft Error.ApiRequestErr $ ApiRequest.userApiRequest conf req body pgVer
 
   -- plan execution
-  plan <- timed ctxTimer Plan $ liftEither $ Plan.actionPlan iAction conf apiReq sCache
-
-  -- get executor
-  let
-    mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
-    tx = MainTx.mainTx mainQ conf authResult iPreferences plan
+  (plan, mainQ, tx) <- planSession pgVer requestValues apiReq sCache
 
   -- asemble and log warnings
   let
@@ -255,6 +251,13 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   resp <- addWarningAndVaryHeaders <$> (respond apiReq requestValues mainQ =<< execute tx)
   pure $ toWaiResponse resp
   where
+    planSession :: (MonadError Error m, MonadIO m) => PgVersion -> RequestValues -> ApiRequest -> SchemaCache -> m (Plan.ActionPlan, Query.MainQuery, MainTx.MainTx)
+    planSession pgVer requestValues apiReq sCache = do
+      plan <- timed ctxTimer Plan $ liftEither $ Plan.actionPlan (iAction apiReq) conf apiReq sCache
+      let
+        mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
+        tx = MainTx.mainTx mainQ conf authResult (iPreferences apiReq) plan
+      pure (plan, mainQ, tx)
     execute :: (MonadError Error m, MonadIO m) => MainTx.MainTx -> m (Either Error MainTx.DbResult)
     execute tx = timed ctxTimer Transaction $
       case tx of
