@@ -238,16 +238,6 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   let
     mainQ = Query.mainQuery pgVer plan conf apiReq requestValues authResult configDbPreRequest
     tx = MainTx.mainTx mainQ conf authResult iPreferences plan
-    execute :: (MonadError Error m, MonadIO m) => m (Either Error MainTx.DbResult)
-    execute = timed ctxTimer Transaction $
-      case tx of
-        MainTx.NoDbTx r -> pure (Right r)
-        MainTx.DbTx dbSession -> do
-          let
-            executeSession = liftIO $ AppState.usePool appState dbSession
-            isAuthenticated = Just authRole /= configDbAnonRole
-            toError = Error.PgErr . Error.PgError isAuthenticated
-          join . mapLeft toError <$> executeSession
 
   -- asemble and log warnings
   let
@@ -262,9 +252,20 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   traverse_ (liftIO . observer) warningObservations
 
   -- assemble and send response
-  resp <- addWarningAndVaryHeaders <$> (respond apiReq requestValues mainQ =<< execute)
+  resp <- addWarningAndVaryHeaders <$> (respond apiReq requestValues mainQ =<< execute tx)
   pure $ toWaiResponse resp
   where
+    execute :: (MonadError Error m, MonadIO m) => MainTx.MainTx -> m (Either Error MainTx.DbResult)
+    execute tx = timed ctxTimer Transaction $
+      case tx of
+        MainTx.NoDbTx r -> pure (Right r)
+        MainTx.DbTx dbSession -> do
+          let
+            executeSession = liftIO $ AppState.usePool appState dbSession
+            isAuthenticated = Just authRole /= configDbAnonRole
+            toError = Error.PgErr . Error.PgError isAuthenticated
+          join . mapLeft toError <$> executeSession
+
     respond :: (MonadError Error m, MonadIO m) => ApiRequest -> RequestValues -> Query.MainQuery -> Either Error MainTx.DbResult -> m Response.PgrstResponse
     respond apiReq requestValues mainQ txResult = do
       let
