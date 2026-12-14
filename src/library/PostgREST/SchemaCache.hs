@@ -20,7 +20,7 @@ module PostgREST.SchemaCache
   , decodeFuncs
   , QueryTimings (..)
   , queryTimingsWLabels
-  , loadSchemaCache
+  , loadSchemaCacheForActRelationRead
   )
 where
 
@@ -63,6 +63,7 @@ import PostgREST.Catalog.Routine
   , MediaHandler (..)
   , MediaHandlerMap
   , PgType (..)
+  , ResolvedHandler
   , RetType (..)
   , Routine (..)
   , RoutineMap
@@ -122,9 +123,9 @@ schemaCacheQueries pgVer AppConfig{configDbPreparedStatements} =
   where
     statementSql (SQL.Statement sql _ _ _) = sql
 
-loadSchemaCache :: PgVersion -> AppConfig -> Session SchemaCache
-loadSchemaCache pgVer conf =
-  transactionNoRetry ReadCommitted Read (fst <$> querySchemaCache pgVer conf)
+loadSchemaCacheForActRelationRead :: PgVersion -> AppConfig -> Session SchemaCache
+loadSchemaCacheForActRelationRead pgVer conf =
+  transactionNoRetry ReadCommitted Read (fst <$> querySchemaCacheForActRelationRead pgVer conf)
 
 querySchemaCache :: PgVersion -> AppConfig -> SQL.Transaction (SchemaCache, Maybe QueryTimings)
 querySchemaCache pgVer conf@AppConfig{..} = do
@@ -145,11 +146,20 @@ querySchemaCache pgVer conf@AppConfig{..} = do
     else
       pure Nothing
 
+  mkSchemaCache tabs keyDeps m2oRels funcs cRels reps mHdlers qsTime schemas
+  where
+    isLogDebug = configLogLevel == LogDebug
+    sqlTimedStmt = sqlTimedStatement isLogDebug
+    sleepCall = SQL.Statement "select pg_sleep($1 / 1000.0)" (HH.param HE.int4) HD.noResult True
+    schemas = toList configDbSchemas
+
+mkSchemaCache :: TablesMap -> [ViewKeyDependency] -> [Relationship] -> RoutineMap -> [Relationship] -> RepresentationsMap -> HM.HashMap (RelIdentifier, MediaType.MediaType) ResolvedHandler -> b -> [Schema] -> SQL.Transaction (SchemaCache, b)
+mkSchemaCache tabs keyDeps m2oRels funcs cRels reps mHdlers qsTime schemas = do
   let
     tabsWViewsPks = addViewPrimaryKeys tabs keyDeps
     rels = addInverseRels $ addM2MRels tabsWViewsPks $ addViewM2OAndO2ORels keyDeps m2oRels
 
-  return
+  pure
     ( removeInternal schemas $
         SchemaCache
           { dbTables = tabsWViewsPks,
@@ -160,6 +170,27 @@ querySchemaCache pgVer conf@AppConfig{..} = do
           },
       qsTime
     )
+
+querySchemaCacheForActRelationRead :: PgVersion -> AppConfig -> SQL.Transaction (SchemaCache, Maybe QueryTimings)
+querySchemaCacheForActRelationRead pgVer conf@AppConfig{..} = do
+  SQL.sql "set local schema ''" -- This voids the search path. The following queries need this for getting the fully qualified name(schema.name) of every db object
+  for_ configInternalSCQuerySleepFst (`SQL.statement` sleepCall) -- only used for testing
+  tabs <- sqlTimedStmt gucTbls conf (allTables pgVer configDbPreparedStatements)
+  keyDeps <- sqlTimedStmt gucKDeps conf allViewsKeyDependencies
+  m2oRels <- sqlTimedStmt gucRels mempty allM2OandO2ORels
+  cRels <- sqlTimedStmt gucCRels mempty allComputedRels
+  reps <- sqlTimedStmt gucDReps conf dataRepresentations
+  mHdlers <- sqlTimedStmt gucMHdrs conf mediaHandlers
+  let funcs = mempty
+
+  for_ configInternalSCQuerySleepSnd (`SQL.statement` sleepCall) -- only used for testing
+  qsTime <-
+    if isLogDebug then
+      Just <$> SQL.statement mempty extractTimings
+    else
+      pure Nothing
+
+  mkSchemaCache tabs keyDeps m2oRels funcs cRels reps mHdlers qsTime schemas
   where
     schemas = toList configDbSchemas
     isLogDebug = configLogLevel == LogDebug

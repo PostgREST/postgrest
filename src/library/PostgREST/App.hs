@@ -67,7 +67,7 @@ import PostgREST.Error (Error, errorResponseFor)
 import PostgREST.Network (resolveSocketToAddress)
 import PostgREST.Observation (Observation (..))
 import PostgREST.Response.Performance (Metric (..), NoTimer (..), Timer (..), newServerTimer, serverTimingHeader, timed)
-import PostgREST.SchemaCache (SchemaCache (..), loadSchemaCache)
+import PostgREST.SchemaCache (SchemaCache (..), loadSchemaCacheForActRelationRead)
 import PostgREST.Unix (createAndBindDomainSocket)
 import PostgREST.Version (docsVersion, prettyVersion)
 
@@ -277,7 +277,7 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
       -> m (Plan.ActionPlan, Query.MainQuery, Either Error MainTx.DbResult)
     perRequest pgVer requestValues apiReq = do
       res <- liftIO $ AppState.usePool appState $ do
-        sCache <- loadSchemaCache pgVer conf
+        sCache <- loadSchemaCacheForActRelationRead pgVer conf
         runExceptT $ do
           (p, q, tx) <- planSession pgVer requestValues apiReq sCache
           (p,q,) <$> timed ctxTimer Transaction (lift $ MainTx.runMainTx toPgError tx)
