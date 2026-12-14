@@ -179,10 +179,10 @@ mkSchemaCache tabs keyDeps m2oRels funcs cRels reps mHdlers qsTime schemas = do
     )
 
 querySchemaCacheForActRelationRead :: PgVersion -> AppConfig -> ReadScope -> SQL.Transaction (SchemaCache, Maybe QueryTimings)
-querySchemaCacheForActRelationRead pgVer conf@AppConfig{..} _scope = do
+querySchemaCacheForActRelationRead pgVer conf@AppConfig{..} scope = do
   SQL.sql "set local schema ''" -- This voids the search path. The following queries need this for getting the fully qualified name(schema.name) of every db object
   for_ configInternalSCQuerySleepFst (`SQL.statement` sleepCall) -- only used for testing
-  tabs <- sqlTimedStmt gucTbls conf (allTables pgVer configDbPreparedStatements)
+  tabs <- sqlTimedStmt gucTbls (conf, scope) (scopedTables pgVer configDbPreparedStatements)
   keyDeps <- sqlTimedStmt gucKDeps conf allViewsKeyDependencies
   m2oRels <- sqlTimedStmt gucRels mempty allM2OandO2ORels
   cRels <- sqlTimedStmt gucCRels mempty allComputedRels
@@ -603,7 +603,17 @@ allTables pgVer = SQL.Statement (tablesSqlQuery pgVer) params decodeTables
   where
     params = map escapeIdent . toList . configDbSchemas >$< HH.arrayParam HE.text
 
--- | Gets tables with their PK cols
+-- | Like 'allTables', but only loads the relations that can be needed to plan a read on the 'ReadScope':
+scopedTables :: PgVersion -> Bool -> SQL.Statement (AppConfig, ReadScope) TablesMap
+scopedTables pgVer = SQL.Statement (tablesSqlQueryScoped pgVer) params decodeTables
+  where
+    params =
+      (map escapeIdent . toList . configDbSchemas . fst >$< HH.arrayParam HE.text)
+        <> (qiSchema . rsTarget . snd >$< HH.param HE.text)
+        <> (scopeNames . snd >$< HH.arrayParam HE.text)
+    scopeNames ReadScope{rsTarget, rsNames} = qiName rsTarget : rsNames
+
+-- | Gets tables with their PK cols.
 tablesSqlQuery :: PgVersion -> SqlQuery
 tablesSqlQuery pgVer =
   -- the tbl_constraints/key_col_usage CTEs are based on the standard "information_schema.table_constraints"/"information_schema.key_column_usage" views,
@@ -745,6 +755,188 @@ tablesSqlQuery pgVer =
   WHERE c.relkind IN ('v','r','m','f','p')
   AND c.relnamespace NOT IN ('pg_catalog'::regnamespace, 'information_schema'::regnamespace)
   AND not c.relispartition
+  ORDER BY table_schema, table_name|]
+
+tablesSqlQueryScoped :: PgVersion -> SqlQuery
+tablesSqlQueryScoped pgVer =
+  -- the tbl_constraints/key_col_usage CTEs are based on the standard "information_schema.table_constraints"/"information_schema.key_column_usage" views,
+  -- we cannot use those directly as they include the following privilege filter:
+  -- (pg_has_role(ss.relowner, 'USAGE'::text) OR has_column_privilege(ss.roid, a.attnum, 'SELECT, INSERT, UPDATE, REFERENCES'::text));
+  -- on the "columns" CTE, left joining on pg_depend and pg_class is used to obtain the sequence name as a column default in case there are GENERATED .. AS IDENTITY,
+  -- generated columns are only available from pg >= 10 but the query is agnostic to versions. dep.deptype = 'i' is done because there are other 'a' dependencies on PKs
+  let
+    baseCte = baseTypesCte pgVer
+  in
+    encodeUtf8
+      [trimming|
+  WITH
+  $baseCte,
+  scope AS (
+    WITH RECURSIVE
+    requested_relations AS (
+      SELECT c.oid
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = $$2 AND c.relname = ANY($$3)
+    ),
+    view_deps AS (
+      SELECT DISTINCT r.ev_class AS view_oid, d.refobjid AS dep_oid
+      FROM pg_rewrite r
+      JOIN pg_depend d ON d.objid = r.oid AND d.classid = 'pg_rewrite'::regclass AND d.refclassid = 'pg_class'::regclass
+      WHERE d.refobjid <> r.ev_class
+    ),
+    requested_base_relations AS (
+      SELECT oid FROM requested_relations
+      UNION
+      SELECT vd.dep_oid as oid FROM view_deps vd JOIN requested_base_relations b ON vd.view_oid = b.oid
+    ),
+    /* neighbours by FK so we load candidate M2M junctions */
+    neighbors AS (
+      SELECT con.conrelid as oid FROM pg_constraint con WHERE con.contype = 'f' AND con.confrelid IN (SELECT oid FROM requested_base_relations)
+      UNION ALL
+      SELECT con.confrelid as oid FROM pg_constraint con WHERE con.contype = 'f' AND con.conrelid IN (SELECT oid FROM requested_base_relations)
+    ),
+    scoped_with_dependents AS (
+      SELECT oid FROM requested_base_relations
+      UNION
+      SELECT oid FROM neighbors
+      UNION
+      SELECT vd.view_oid as oid FROM view_deps vd JOIN scoped_with_dependents x ON vd.dep_oid = x.oid
+    )
+    SELECT oid FROM scoped_with_dependents
+  ),
+  columns AS (
+      SELECT
+          c.oid AS relid,
+          a.attname::name AS column_name,
+          d.description AS description,
+          /* typbasetype and typdefaultbin handles `CREATE DOMAIN .. DEFAULT val`,  attidentity/attgenerated handles generated columns, pg_get_expr gets the default of a column */
+          CASE
+            WHEN (t.typbasetype != 0) AND (ad.adbin IS NULL) THEN pg_get_expr(t.typdefaultbin, 0)
+            WHEN a.attidentity  = 'd' THEN format('nextval(%L)', seq.objid::regclass)
+            WHEN a.attgenerated = 's' THEN null
+            ELSE pg_get_expr(ad.adbin, ad.adrelid)::text
+          END AS column_default,
+          not (a.attnotnull OR t.typtype = 'd' AND t.typnotnull) AS is_nullable,
+          CASE
+              WHEN t.typtype = 'd' THEN
+              CASE
+                  WHEN bt.base_namespace = 'pg_catalog'::regnamespace THEN format_type(bt.base_type, NULL::integer)
+                  ELSE format_type(a.atttypid, a.atttypmod)
+              END
+              ELSE
+              CASE
+                  WHEN t.typnamespace = 'pg_catalog'::regnamespace THEN format_type(a.atttypid, NULL::integer)
+                  ELSE format_type(a.atttypid, a.atttypmod)
+              END
+          END::text AS data_type,
+          format_type(a.atttypid, a.atttypmod)::text AS nominal_data_type,
+          information_schema._pg_char_max_length(
+              information_schema._pg_truetypid(a.*, t.*),
+              information_schema._pg_truetypmod(a.*, t.*)
+          )::integer AS character_maximum_length,
+          bt.base_type,
+          a.attnum::integer AS position
+      FROM pg_attribute a
+          LEFT JOIN pg_description AS d
+              ON d.objoid = a.attrelid and d.objsubid = a.attnum and d.classoid = 'pg_class'::regclass
+          LEFT JOIN pg_attrdef ad
+              ON a.attrelid = ad.adrelid AND a.attnum = ad.adnum
+          JOIN pg_class c
+              ON a.attrelid = c.oid
+          JOIN pg_type t
+              ON a.atttypid = t.oid
+          LEFT JOIN base_types bt
+              ON t.oid = bt.oid
+          LEFT JOIN pg_depend seq
+              ON seq.refobjid = a.attrelid and seq.refobjsubid = a.attnum and seq.deptype = 'i'
+      WHERE
+          NOT pg_is_other_temp_schema(c.relnamespace)
+          AND a.attnum > 0
+          AND NOT a.attisdropped
+          AND c.relkind in ('r', 'v', 'f', 'm', 'p')
+          AND c.relnamespace = ANY($$1::regnamespace[])
+          AND c.oid IN (SELECT oid FROM scope)
+  ),
+  columns_agg AS (
+    SELECT
+      relid,
+      array_agg(row(
+        column_name,
+        description,
+        is_nullable::boolean,
+        data_type,
+        nominal_data_type,
+        character_maximum_length,
+        column_default,
+        coalesce(
+          (SELECT array_agg(enumlabel ORDER BY enumsortorder) FROM pg_enum WHERE enumtypid = base_type),
+          '{}'
+        )
+      ) order by position) as columns
+    FROM columns
+    GROUP BY relid
+  ),
+  tbl_pk_cols AS (
+    SELECT
+      r.oid AS relid,
+      array_agg(a.attname ORDER BY a.attname) AS pk_cols
+    FROM pg_class r
+    JOIN pg_constraint c
+      ON r.oid = c.conrelid
+    JOIN pg_attribute a
+      ON a.attrelid = r.oid AND a.attnum = ANY (c.conkey)
+    WHERE
+      c.contype in ('p')
+      AND r.relkind IN ('r', 'p')
+      AND r.relnamespace NOT IN ('pg_catalog'::regnamespace, 'information_schema'::regnamespace)
+      AND NOT pg_is_other_temp_schema(r.relnamespace)
+      AND NOT a.attisdropped
+      AND r.oid IN (SELECT oid FROM scope)
+    GROUP BY r.oid
+  )
+  SELECT
+    n.nspname AS table_schema,
+    c.relname AS table_name,
+    d.description AS table_description,
+    c.relkind IN ('v','m') as is_view,
+    (
+      c.relkind IN ('r','p')
+      OR (
+        c.relkind in ('v','f')
+        /* The function `pg_relation_is_updateable` returns a bitmask where 8
+           corresponds to `1 << CMD_INSERT` in the PostgreSQL source code, i.e.
+           it's possible to insert into the relation. */
+        AND (pg_relation_is_updatable(c.oid::regclass, TRUE) & 8) = 8
+      )
+    ) AS insertable,
+    (
+      c.relkind IN ('r','p')
+      OR (
+        c.relkind in ('v','f')
+        /* CMD_UPDATE */
+        AND (pg_relation_is_updatable(c.oid::regclass, TRUE) & 4) = 4
+      )
+    ) AS updatable,
+    (
+      c.relkind IN ('r','p')
+      OR (
+        c.relkind in ('v','f')
+        /* CMD_DELETE */
+        AND (pg_relation_is_updatable(c.oid::regclass, TRUE) & 16) = 16
+      )
+    ) AS deletable,
+    coalesce(tpks.pk_cols, '{}') as pk_cols,
+    coalesce(cols_agg.columns, '{}') as columns
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  LEFT JOIN pg_description d on d.objoid = c.oid and d.objsubid = 0 and d.classoid = 'pg_class'::regclass
+  LEFT JOIN tbl_pk_cols tpks ON c.oid = tpks.relid
+  LEFT JOIN columns_agg cols_agg ON c.oid = cols_agg.relid
+  WHERE c.relkind IN ('v','r','m','f','p')
+  AND c.relnamespace NOT IN ('pg_catalog'::regnamespace, 'information_schema'::regnamespace)
+  AND not c.relispartition
+  AND c.oid IN (SELECT oid FROM scope)
   ORDER BY table_schema, table_name|]
 
 -- | Gets many-to-one relationships and one-to-one(O2O) relationships, which are a refinement of the many-to-one's
