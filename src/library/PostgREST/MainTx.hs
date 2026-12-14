@@ -11,6 +11,7 @@ module PostgREST.MainTx
   , DbResult (..)
   , ResultSet (..)
   , mainTx
+  , runMainTx
   )
 where
 
@@ -23,6 +24,7 @@ import Data.ByteString.Char8 qualified as BS
 import Data.HashMap.Strict qualified as HM
 import Data.Set qualified as S
 
+import Hasql.Pool (UsageError (SessionUsageError))
 import Hasql.StatementRunner (StatementRunner (..))
 import Hasql.Transaction.Sessions
   ( TxEnd (..)
@@ -165,6 +167,13 @@ rollbackRequested AppConfig{configDbTxRollbackAll} Preferences{..} =
   where
     shouldCommit = preferTransaction == Just Commit
     shouldRollback = preferTransaction == Just Rollback
+
+-- | Runs the main transaction inside a larger session (e.g. after loading the schema cache).
+-- A database failure is returned rather than thrown, in the same shape 'usePool' returns,
+-- so the caller can still report the query and handle errors like the regular path.
+runMainTx :: (UsageError -> Error) -> MainTx -> SQL.Session (Either Error DbResult)
+runMainTx _ (NoDbTx r) = pure (Right r)
+runMainTx toErr (DbTx s) = s `catchError` (pure . Left . toErr . SessionUsageError)
 
 mainTx :: MainQuery -> AppConfig -> AuthResult -> Preferences -> ActionPlan -> MainTx
 mainTx _ _ _ _ (NoDb x) = NoDbTx $ NoDbResult x

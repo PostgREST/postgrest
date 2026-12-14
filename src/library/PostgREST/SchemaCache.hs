@@ -20,6 +20,7 @@ module PostgREST.SchemaCache
   , decodeFuncs
   , QueryTimings (..)
   , queryTimingsWLabels
+  , loadSchemaCache
   )
 where
 
@@ -35,6 +36,8 @@ import Data.HashMap.Strict.InsOrd qualified as HMI
 import Data.Set qualified as S
 import Data.Text qualified as T
 
+import Hasql.Session (Session)
+import Hasql.Transaction.Sessions (IsolationLevel (..), Mode (..), transactionNoRetry)
 import PostgREST.Catalog.Identifiers
   ( QualifiedIdentifier (..)
   , RelIdentifier (..)
@@ -118,6 +121,10 @@ schemaCacheQueries pgVer AppConfig{configDbPreparedStatements} =
   ]
   where
     statementSql (SQL.Statement sql _ _ _) = sql
+
+loadSchemaCache :: PgVersion -> AppConfig -> Session SchemaCache
+loadSchemaCache pgVer conf =
+  transactionNoRetry ReadCommitted Read (fst <$> querySchemaCache pgVer conf)
 
 querySchemaCache :: PgVersion -> AppConfig -> SQL.Transaction (SchemaCache, Maybe QueryTimings)
 querySchemaCache pgVer conf@AppConfig{..} = do
