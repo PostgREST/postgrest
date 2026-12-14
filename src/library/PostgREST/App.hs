@@ -57,22 +57,24 @@ import Network.Wai.Handler.Warp qualified as Warp
 import Network.Wai.Header qualified as WaiHeader
 
 import PostgREST.ApiRequest (ApiRequest (..), RequestValues (..))
-import PostgREST.ApiRequest.Types (Action (ActDb), DbAction (ActRelationRead))
+import PostgREST.ApiRequest.Types (Action (ActDb), DbAction (ActRelationRead), SelectItem (..))
 import PostgREST.AppState (AppState)
 import PostgREST.AppState.Reload (runListener)
 import PostgREST.Auth.Types (AuthResult (..))
+import PostgREST.Catalog.Identifiers (QualifiedIdentifier)
 import PostgREST.Config (AppConfig (..))
 import PostgREST.Config.PgVersion (PgVersion)
 import PostgREST.Error (Error, errorResponseFor)
 import PostgREST.Network (resolveSocketToAddress)
 import PostgREST.Observation (Observation (..))
 import PostgREST.Response.Performance (Metric (..), NoTimer (..), Timer (..), newServerTimer, serverTimingHeader, timed)
-import PostgREST.SchemaCache (SchemaCache (..), loadSchemaCacheForActRelationRead)
+import PostgREST.SchemaCache (ReadScope (..), SchemaCache (..), loadSchemaCacheForActRelationRead)
 import PostgREST.Unix (createAndBindDomainSocket)
 import PostgREST.Version (docsVersion, prettyVersion)
 
 import PostgREST.Admin qualified as Admin
 import PostgREST.ApiRequest qualified as ApiRequest
+import PostgREST.ApiRequest.QueryParams qualified as QueryParams
 import PostgREST.AppState qualified as AppState
 import PostgREST.Auth qualified as Auth
 import PostgREST.Cors qualified as Cors
@@ -235,8 +237,8 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
 
   -- plan execution
   (plan, mainQ, txResult) <- case iAction of
-    ActDb ActRelationRead{} ->
-      perRequest pgVer requestValues apiReq
+    ActDb (ActRelationRead qi _) ->
+      perRequest pgVer requestValues apiReq qi
     _ -> do
       (p, q, tx) <- planSession pgVer requestValues apiReq sCache
       (p,q,) <$> execute tx
@@ -274,10 +276,11 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
       => PgVersion
       -> RequestValues
       -> ApiRequest
+      -> QualifiedIdentifier
       -> m (Plan.ActionPlan, Query.MainQuery, Either Error MainTx.DbResult)
-    perRequest pgVer requestValues apiReq = do
+    perRequest pgVer requestValues apiReq qi = do
       res <- liftIO $ AppState.usePool appState $ do
-        sCache <- loadSchemaCacheForActRelationRead pgVer conf
+        sCache <- loadSchemaCacheForActRelationRead pgVer conf $ readScope apiReq qi
         runExceptT $ do
           (p, q, tx) <- planSession pgVer requestValues apiReq sCache
           (p,q,) <$> timed ctxTimer Transaction (lift $ MainTx.runMainTx toPgError tx)
@@ -318,6 +321,21 @@ traceHeaderMiddleware appState app req respond = do
     Just hdr ->
       let hdrVal = L.lookup hdr $ Wai.requestHeaders req
       in  app req (respond . Wai.mapResponseHeaders ([(hdr, fromMaybe mempty hdrVal)] ++))
+
+-- | The request data needed to scope down the schema cache for a read: the target, every embed name and hint
+-- in the select tree (at all levels) and the accepted media types
+readScope :: ApiRequest -> QualifiedIdentifier -> ReadScope
+readScope ApiRequest{iQueryParams, iAcceptMediaType} qi =
+  ReadScope
+    { rsTarget = qi,
+      rsNames = ordNub $ concatMap (concatMap itemNames . toList) (QueryParams.qsSelect iQueryParams),
+      rsMediaTypes = iAcceptMediaType
+    }
+  where
+    itemNames = \case
+      SelectRelation{selRelation, selHint} -> selRelation : maybeToList selHint
+      SpreadRelation{selRelation, selHint} -> selRelation : maybeToList selHint
+      SelectField{} -> []
 
 addRetryHint :: Int -> AppState -> Wai.Response -> IO Wai.Response
 addRetryHint delay appState response = do

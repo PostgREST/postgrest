@@ -21,6 +21,7 @@ module PostgREST.SchemaCache
   , QueryTimings (..)
   , queryTimingsWLabels
   , loadSchemaCacheForActRelationRead
+  , ReadScope (..)
   )
 where
 
@@ -95,6 +96,12 @@ data SchemaCache = SchemaCache
   }
   deriving (Generic, JSON.ToJSON, Show)
 
+data ReadScope = ReadScope
+  { rsTarget :: QualifiedIdentifier,
+    rsNames :: [Text], -- every selRelation and selHint in the qsSelect tree, all levels
+    rsMediaTypes :: [MediaType.MediaType] -- iAcceptMediaType
+  }
+
 showSummary :: SchemaCache -> Text
 showSummary (SchemaCache tbls rels routs reps mediaHdlrs) =
   T.intercalate
@@ -123,9 +130,9 @@ schemaCacheQueries pgVer AppConfig{configDbPreparedStatements} =
   where
     statementSql (SQL.Statement sql _ _ _) = sql
 
-loadSchemaCacheForActRelationRead :: PgVersion -> AppConfig -> Session SchemaCache
-loadSchemaCacheForActRelationRead pgVer conf =
-  transactionNoRetry ReadCommitted Read (fst <$> querySchemaCacheForActRelationRead pgVer conf)
+loadSchemaCacheForActRelationRead :: PgVersion -> AppConfig -> ReadScope -> Session SchemaCache
+loadSchemaCacheForActRelationRead pgVer conf scope =
+  transactionNoRetry ReadCommitted Read (fst <$> querySchemaCacheForActRelationRead pgVer conf scope)
 
 querySchemaCache :: PgVersion -> AppConfig -> SQL.Transaction (SchemaCache, Maybe QueryTimings)
 querySchemaCache pgVer conf@AppConfig{..} = do
@@ -171,8 +178,8 @@ mkSchemaCache tabs keyDeps m2oRels funcs cRels reps mHdlers qsTime schemas = do
       qsTime
     )
 
-querySchemaCacheForActRelationRead :: PgVersion -> AppConfig -> SQL.Transaction (SchemaCache, Maybe QueryTimings)
-querySchemaCacheForActRelationRead pgVer conf@AppConfig{..} = do
+querySchemaCacheForActRelationRead :: PgVersion -> AppConfig -> ReadScope -> SQL.Transaction (SchemaCache, Maybe QueryTimings)
+querySchemaCacheForActRelationRead pgVer conf@AppConfig{..} _scope = do
   SQL.sql "set local schema ''" -- This voids the search path. The following queries need this for getting the fully qualified name(schema.name) of every db object
   for_ configInternalSCQuerySleepFst (`SQL.statement` sleepCall) -- only used for testing
   tabs <- sqlTimedStmt gucTbls conf (allTables pgVer configDbPreparedStatements)
