@@ -10,9 +10,29 @@ All notable changes to this project will be documented in this file. From versio
 
 - Speed up cases where there is no connection pool contention by avoiding a timer creation by @diogob in #5409
 - Improve JWT verification for the EcDSA algorithms by @steve-chavez, @taimoorzaeem in #5403, #5428
+- Improve JWT verification for the [EcDSA algorithms](https://docs.postgrest.org/en/latest/references/auth.html#jwt-signing-algorithms) by @steve-chavez, @taimoorzaeem in #5403, #5428
   + `ES256` is ~9x faster, `ES384` and `ES512` are ~7.5x faster according to our benchmarks.
 - Fix transaction staying aborted on COMMIT failure by @steve-chavez in #5391
 - Remove FreeBSD-x86-64 build release artifact in favor of the one provided by [FreshPorts](https://www.freshports.org/www/hs-postgrest) by @taimoorzaeem in 5458
+
+#### API
+
+- Add [db-count-allowed](https://docs.postgrest.org/en/latest/references/configuration.html#db-count-allowed) config to enable table counts in `Prefer: count=...` header by @laurenceisla, @diogob in #2777
+- Fix `Prefer` headers in transaction variables not matching the preferences actually accepted for the request by @diogob in #5464
+
+#### HTTP Server
+
+- Raise the soft limit on [open file descriptors](https://docs.postgrest.org/en/latest/references/http_server.html#open-file-descriptors) to the hard limit on startup by @mkleczek
+
+#### Observability
+
+- Add [pgrst_schema_cache_last_reload_successful](https://docs.postgrest.org/en/latest/references/observability.html#pgrst-schema-cache-last-reload-successful) metric to `/metrics` endpoint by @taimoorzaeem in #4971
+- Add [pool contention time metric](https://docs.postgrest.org/en/latest/references/observability.html#pgrst-db-pool-wait-time-seconds) by @diogob in #5377
+- Do not print database warning in logs by @diogob in #5444
+- Fix decrement pool waiting before tx execution by @mkleczek, @diogob in #5413
+- Add the `Server-Timing` header to error responses by @mkleczek in #5294
+- Log GHC RTS flags at startup on `log-level=debug` by @steve-chavez in #5222
+- Add schema cache query logging on `log-query=true` and `log-level=info|debug` by @steve-chavez in #5285
 
 #### Connection Pool
 
@@ -24,28 +44,9 @@ All notable changes to this project will be documented in this file. From versio
 
 - Remove deprecated JSPath DSL syntax for `jwt-role-claim-key` config by @taimoorzaeem in #5192
 
-#### API
-
-- Add `db-count-allowed` config to enable table counts in `Prefer: count=...` header by @laurenceisla, @diogob in #2777
-- Fix `Prefer` headers in transaction variables not matching the preferences actually accepted for the request by @diogob in #5464
-
 #### Transactions
 
 - Fix transaction staying aborted on COMMIT failure by @steve-chavez in #5391
-
-#### HTTP Server
-
-- Raise the soft limit on open file descriptors to the hard limit on startup by @mkleczek
-
-#### Observability
-
-- Add `pgrst_schema_cache_last_reload_successful` metric to `/metrics` endpoint by @taimoorzaeem in #4971
-- Add pool contention time metric by @diogob in #5377
-- Do not print database warning in logs by @diogob in #5444
-- Fix decrement pool waiting before tx execution by @mkleczek, @diogob in #5413
-- Add the `Server-Timing` header to error responses by @mkleczek in #5294
-- Log GHC RTS flags at startup on `log-level=debug` by @steve-chavez in #5222
-- Add schema cache query logging on `log-query=true` and `log-level=info|debug` by @steve-chavez in #5285
 
 #### Deployment
 
