@@ -111,13 +111,6 @@ jobs:
               brew install botan pkgconf
               brew link --force libpq
 
-          - name: MacOS x86-64
-            runs-on: macos-15-intel
-            artifact: postgrest-macos-x86-64
-            deps: |
-              brew install botan pkgconf
-              brew link --force libpq
-
           - name: Windows
             runs-on: windows-2022
             deps: |
