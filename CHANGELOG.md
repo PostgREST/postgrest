@@ -6,27 +6,50 @@ All notable changes to this project will be documented in this file. From versio
 
 ### Changes
 
-- Fix `Prefer` headers in transaction variables not matching the preferences actually accepted for the request by @diogob in #5464
-- Do not print database warning in logs by @diogob in #5444
-- Fix pool capacity leak by @diogob in #5416, #5420
-- Fix decrement pool waiting before tx execution by @mkleczek, @diogob in #5413
-- Add pool contention time metric by @diogob in #5377
+#### Performance
+
 - Speed up cases where there is no connection pool contention by avoiding a timer creation by @diogob in #5409
-- Add schema cache query logging on `log-query=true` and `log-level=info|debug` by @steve-chavez in #5285
-- Remove deprecated JSPath DSL syntax for `jwt-role-claim-key` config by @taimoorzaeem in #5192
-- Add the `Server-Timing` header to error responses by @mkleczek in #5294
-- Log GHC RTS flags at startup on `log-level=debug` by @steve-chavez in #5222
-- Fix idle pool connections not being released after `db-pool-max-idletime` by @mkleczek in #3902
-- Reuse the most recently used pool connection so surplus ones are released after `db-pool-max-idletime` by @mkleczek in #5337
-- Raise the soft limit on open file descriptors to the hard limit on startup by @mkleczek
-- Add `pgrst_schema_cache_last_reload_successful` metric to `/metrics` endpoint by @taimoorzaeem in #4971
+- Execute all the queries of a transaction in pipeline mode, configurable with `db-pipeline-mode` by @QuChen88 in #5253
 - Improve JWT verification for the EcDSA algorithms by @steve-chavez, @taimoorzaeem in #5403, #5428
   + `ES256` is ~9x faster, `ES384` and `ES512` are ~7.5x faster according to our benchmarks.
-- Fix transaction staying aborted on COMMIT failure by @steve-chavez in #5391
-- Execute all the queries of a transaction in pipeline mode, configurable with `db-pipeline-mode` by @QuChen88 in #5253
-- Remove FreeBSD-x86-64 build release artifact in favor of the one provided by [FreshPorts](https://www.freshports.org/www/hs-postgrest) by @taimoorzaeem in 5458
+
+#### Connection Pool
+
+- Fix pool capacity leak by @diogob in #5416, #5420
+- Fix idle pool connections not being released after `db-pool-max-idletime` by @mkleczek in #3902
+- Reuse the most recently used pool connection so surplus ones are released after `db-pool-max-idletime` by @mkleczek in #5337
+
+#### JWT
+
+- Remove deprecated JSPath DSL syntax for `jwt-role-claim-key` config by @taimoorzaeem in #5192
+
+#### API
+
 - Add `db-count-allowed` config to enable table counts in `Prefer: count=...` header by @laurenceisla, @diogob in #2777
+- Fix `Prefer` headers in transaction variables not matching the preferences actually accepted for the request by @diogob in #5464
+
+#### Transactions
+
+- Fix transaction staying aborted on COMMIT failure by @steve-chavez in #5391
+
+#### HTTP Server
+
+- Raise the soft limit on open file descriptors to the hard limit on startup by @mkleczek
+
+#### Observability
+
+- Add `pgrst_schema_cache_last_reload_successful` metric to `/metrics` endpoint by @taimoorzaeem in #4971
+- Add pool contention time metric by @diogob in #5377
+- Do not print database warning in logs by @diogob in #5444
+- Fix decrement pool waiting before tx execution by @mkleczek, @diogob in #5413
+- Add the `Server-Timing` header to error responses by @mkleczek in #5294
+- Log GHC RTS flags at startup on `log-level=debug` by @steve-chavez in #5222
+- Add schema cache query logging on `log-query=true` and `log-level=info|debug` by @steve-chavez in #5285
+
+#### Deployment
+
 - Remove MacOS-x86-64 build release artifact in favor of one provided by [Homebrew](https://formulae.brew.sh/formula/postgrest) by @taimoorzaeem in #5475
+- Remove FreeBSD-x86-64 build release artifact in favor of the one provided by [FreshPorts](https://www.freshports.org/www/hs-postgrest) by @taimoorzaeem in 5458
 
 ### Migration to v18
 
