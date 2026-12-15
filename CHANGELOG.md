@@ -26,6 +26,7 @@ All notable changes to this project will be documented in this file. From versio
 - Execute all the queries of a transaction in pipeline mode, configurable with `db-pipeline-mode` by @QuChen88 in #5253
 - Remove FreeBSD-x86-64 build release artifact in favor of the one provided by [FreshPorts](https://www.freshports.org/www/hs-postgrest) by @taimoorzaeem in 5458
 - Add `db-count-allowed` config to enable table counts in `Prefer: count=...` header by @laurenceisla, @diogob in #2777
+- Remove MacOS-x86-64 build release artifact in favor of one provided by [Homebrew](https://formulae.brew.sh/formula/postgrest) by @taimoorzaeem in #5475
 
 ### Migration to v18
 
