@@ -6,8 +6,8 @@ import yaml
 
 BASEDIR = pathlib.Path(os.path.realpath(__file__)).parent
 CONFIGSDIR = BASEDIR / "configs"
-FIXTURES = yaml.load(
-    (BASEDIR / "fixtures/fixtures.yaml").read_text(), Loader=yaml.Loader
+FIXTURES = yaml.safe_load(
+    (BASEDIR / "fixtures/fixtures.yaml").read_text()
 )
 NGINX_BIN = shutil.which("nginx")
 POSTGREST_BIN = shutil.which("postgrest")

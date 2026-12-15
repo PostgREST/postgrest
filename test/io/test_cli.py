@@ -152,7 +152,7 @@ def test_expected_config_from_environment():
     "Config should be read directly from environment without config file."
 
     envfile = (CONFIGSDIR / "no-defaults-env.yaml").read_text()
-    env = {k: str(v) for k, v in yaml.load(envfile, Loader=yaml.Loader).items()}
+    env = {k: str(v) for k, v in yaml.safe_load(envfile).items()}
 
     expected = (CONFIGSDIR / "expected" / "no-defaults.config").read_text()
     assert dumpconfig(env=env) == expected
@@ -242,7 +242,7 @@ def test_invalid_openapi_mode(invalidopenapimodes, defaultenv):
 def test_schema_cache_snapshot(baseenv, key, snapshot_yaml):
     "Dump of schema cache should match snapshot."
 
-    schema_cache = yaml.load(cli(["--dump-schema"], env=baseenv), Loader=yaml.Loader)
+    schema_cache = yaml.safe_load(cli(["--dump-schema"], env=baseenv))
     formatted = yaml.dump(
         schema_cache[key],
         encoding="utf8",
