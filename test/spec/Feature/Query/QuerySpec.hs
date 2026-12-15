@@ -7,11 +7,8 @@ import Test.Hspec hiding (pendingWith)
 import Test.Hspec.Wai
 import Test.Hspec.Wai.JSON
 
-import Data.ByteString.Char8 qualified as BS
-
 import PostgREST.Config (AppConfig (..))
 import PostgREST.Config.PgVersion (PgVersion, pgVersion190)
-import PostgREST.Version (prettyVersion)
 import SpecHelper
 
 spec :: PgVersion -> SpecWithConfig
@@ -1336,11 +1333,16 @@ spec actualPgVersion withConfig = withConfig baseCfg $ do
               ]
           }
 
-    it "filters, orders and limits aliased embeded entities using the target name" $ do
-      let pgrstVer = "PostgRESTv" <> BS.filter (/= ' ') prettyVersion
+    it "filters, orders and limits aliased embeded entities using the target name" $
       get "/projects?id=eq.1&select=id, name, the_tasks:tasks(id, name)&tasks.name=like.Code*&tasks.order=name.asc&tasks.limit=1"
-        `shouldRespondWith` [json|[{"id":1,"name":"Windows 7","the_tasks":[{"id":2,"name":"Code w7"}]}]|]
-          { matchHeaders = ["Warning" <:> ("299 " <> pgrstVer <> " \"Embedded resource was referenced by relation name even though it has an alias. This is deprecated and will stop working in a future release. Update filters, orders or limits that use `tasks` to `the_tasks`\"")]
+        `shouldRespondWith` [json|{
+          "code":"PGRST108",
+          "message":"'tasks' is not an embedded resource in this request",
+          "details":"Target names are not allowed in filters if they have an alias",
+          "hint":"Change 'tasks' to 'the_tasks' in filters, orders or limits."
+        }|]
+          { matchStatus = 400,
+            matchHeaders = [matchContentTypeJson]
           }
 
   describe "Accept headers" $ do

@@ -1093,24 +1093,36 @@ url-use-legacy-target-names
 
   =============== =================================
   **Type**        Boolean
-  **Default**     True
+  **Default**     False
   **Reloadable**  Y
   **Environment** PGRST_URL_USE_LEGACY_TARGET_NAMES
   **In-Database** pgrst.url_use_legacy_target_names
   =============== =================================
 
-  When active, it allows using the the name of an embedded table in filters, orders or limits even if it has an alias:
+  When disabled, it responds with an error when using the name of an embedded table in filters, orders or limits even if it has an alias:
 
   .. code:: bash
 
     curl "http://localhost:3000/table?select=alias:target(*)&target.order=id" -i
 
+  .. code:: json
+
+    {
+      "code":"PGRST108",
+      "message":"'target' is not an embedded resource in this request",
+      "details":"Target names are not allowed in filters if they have an alias",
+      "hint":"Change 'target' to 'alias' in filters, orders or limits."
+    }
+
+  To allow the use of above syntax, you may enable the config.
+
+  Note that when enabled, the response includes a deprecation message in the ``Warning`` header.
+
   .. code:: text
 
-    Warning: 299 PostgRESTv16 "Embedded resource was referenced by relation name even though it has an alias. This is deprecated and will stop working in a future release. Update `target` to `alias` in query string filters, orders or limits."
+    Warning: 299 PostgRESTv18 "Embedded resource was referenced by relation name even though it has an alias. This is deprecated and will stop working in a future release. Update `target` to `alias` in query string filters, orders or limits."
     [...]
 
-  Note that the response includes a deprecation message in the ``Warning`` header.
   This will also show in the PostgREST logs:
 
   .. code::
