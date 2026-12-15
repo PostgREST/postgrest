@@ -20,7 +20,7 @@ All notable changes to this project will be documented in this file. From versio
 
 #### HTTP Server
 
-- Raise the soft limit on [open file descriptors](https://docs.postgrest.org/en/latest/references/http_server.html#open-file-descriptors) to the hard limit on startup by @mkleczek
+- Raise the soft limit on [open file descriptors](https://docs.postgrest.org/en/latest/references/http_server.html#open-file-descriptors) to the hard limit on startup by @mkleczek in #5297
 
 #### Observability
 
@@ -49,7 +49,7 @@ All notable changes to this project will be documented in this file. From versio
 #### Deployment
 
 - Remove MacOS-x86-64 build release artifact in favor of one provided by [Homebrew](https://formulae.brew.sh/formula/postgrest) by @taimoorzaeem in #5475
-- Remove FreeBSD-x86-64 build release artifact in favor of the one provided by [FreshPorts](https://www.freshports.org/www/hs-postgrest) by @taimoorzaeem in 5458
+- Remove FreeBSD-x86-64 build release artifact in favor of the one provided by [FreshPorts](https://www.freshports.org/www/hs-postgrest) by @taimoorzaeem in #5458
 
 ### Migration to v18
 
