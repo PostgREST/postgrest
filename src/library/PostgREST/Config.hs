@@ -360,7 +360,7 @@ parser optPath env dbSettings roleSettings roleIsolationLvl =
     <*> (fromMaybe False <$> optBool "server-timing-enabled")
     <*> (fmap T.unpack <$> optString "server-unix-socket")
     <*> parseSocketFileMode "server-unix-socket-mode"
-    <*> (fromMaybe True <$> optBool "url-use-legacy-target-names")
+    <*> (fromMaybe False <$> optBool "url-use-legacy-target-names")
     <*> ( defaultServerHost
             <$> optWithAlias
               (optString "admin-server-host")
@@ -867,5 +867,5 @@ exampleConfigFile =
       "## Use legacy target names in relationship filters",
       "## If active, allows using the target name of the relationship in filters even if it has an alias.",
       "## Otherwise it only allows the alias in filters",
-      "url-use-legacy-target-names = true"
+      "url-use-legacy-target-names = false"
     ]

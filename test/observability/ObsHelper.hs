@@ -124,7 +124,7 @@ baseCfg =
           configInternalSCQuerySleepFst = Nothing,
           configInternalSCQuerySleepSnd = Nothing,
           configServerTimingEnabled = True,
-          configUrlUseLegacyTargetNames = True
+          configUrlUseLegacyTargetNames = False
         }
 
 testCfg :: AppConfig
