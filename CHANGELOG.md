@@ -26,17 +26,17 @@ All notable changes to this project will be documented in this file. From versio
 
 - Add [pgrst_schema_cache_last_reload_successful](https://docs.postgrest.org/en/latest/references/observability.html#pgrst-schema-cache-last-reload-successful) metric to `/metrics` endpoint by @taimoorzaeem in #4971
 - Add [pool contention time metric](https://docs.postgrest.org/en/latest/references/observability.html#pgrst-db-pool-wait-time-seconds) by @diogob in #5377
-- Do not print database warning in logs by @diogob in #5444
-- Fix decrement pool waiting before tx execution by @mkleczek, @diogob in #5413
+- Don't log `RAISE` messages done on the database in PostgREST logs by @diogob in #5444
+- Fix incorrect `pgrst_db_pool_waiting` by @mkleczek, @diogob in #5413
 - Add the `Server-Timing` header to error responses by @mkleczek in #5294
 - Log GHC RTS flags at startup on `log-level=debug` by @steve-chavez in #5222
-- Add schema cache query logging on `log-query=true` and `log-level=info|debug` by @steve-chavez in #5285
+- Log schema cache queries on `log-query=true` and `log-level=info|debug` by @steve-chavez in #5285
 
 #### Connection Pool
 
-- Fix pool capacity leak by @diogob in #5416, #5420
+- Fix leaking pool capacity on asynchronous exceptions @diogob in #5416, #5420
 - Fix idle pool connections not being released after `db-pool-max-idletime` by @mkleczek in #3902
-- Reuse the most recently used pool connection so surplus ones are released after `db-pool-max-idletime` by @mkleczek in #5337
+- Fix pool connections not reaching `db-pool-max-idletime` under steady load by @mkleczek in #5337
 
 #### JWT
 
@@ -44,7 +44,7 @@ All notable changes to this project will be documented in this file. From versio
 
 #### Transactions
 
-- Fix transaction staying aborted on COMMIT failure by @steve-chavez in #5391
+- Fix transaction staying aborted when `statement_timeout` is reached exactly at COMMIT time by @steve-chavez in #5391
 
 #### Deployment
 
@@ -53,8 +53,8 @@ All notable changes to this project will be documented in this file. From versio
 
 ### Migration to v18
 
-- A WARNING raised in the server is no longer printed in PostgREST logs by @diogob in #5444
-  + If you rely on these warnings use the PostgreSQL logs to adjust your workflow accordingly.
+- `RAISE WARNING/NOTICE` done on the database is no longer printed in PostgREST logs by @diogob in #5444
+  + If you rely on logging these warnings use the [database logs](https://docs.postgrest.org/en/latest/references/observability.html#database-logs) instead.
 - JWT verification now uses the `botan` C++ library by @steve-chavez in #5403
   + If you build from source you'll need to ensure `botan` is present as a dependency.
   + Static builds work as usual, they include the `botan` library.
