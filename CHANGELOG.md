@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file. From versio
 - Log GHC RTS flags at startup on `log-level=debug` by @steve-chavez in #5222
 - Fix idle pool connections not being released after `db-pool-max-idletime` by @mkleczek in #3902
 - Reuse the most recently used pool connection so surplus ones are released after `db-pool-max-idletime` by @mkleczek in #5337
+- Add config `jwt-iss` to validate the JWT `iss` claim by @mkleczek
 - Raise the soft limit on open file descriptors to the hard limit on startup by @mkleczek
 - Add `pgrst_schema_cache_last_reload_successful` metric to `/metrics` endpoint by @taimoorzaeem in #4971
 - Improve JWT verification for the EcDSA algorithms by @steve-chavez, @taimoorzaeem in #5403, #5428
