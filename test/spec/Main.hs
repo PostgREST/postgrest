@@ -71,6 +71,7 @@ import Hasql.Transaction.Sessions qualified as HT
 import PostgREST.AppState qualified as AppState
 import PostgREST.Logger qualified as Logger
 import PostgREST.Metrics qualified as Metrics
+import Unit.CacheSpec qualified
 
 main :: IO ()
 main = do
@@ -116,6 +117,8 @@ main = do
     withConfigDbsFor pipelineMode config = before (appDbs config{configDbPipelineMode = pipelineMode})
 
   hspec $ do
+    describe "Unit.CacheSpec" Unit.CacheSpec.spec
+
     for_ pipelineModes $ \(label, pipelineMode) ->
       describe ("pipeline mode = " <> label) $ do
         let

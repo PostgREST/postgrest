@@ -27,5 +27,6 @@ spec = describe "Server started with metrics enabled" $ do
                      "pgrst_schema_cache_last_reload_successful",
                      "pgrst_jwt_cache_requests_total",
                      "pgrst_jwt_cache_hits_total",
-                     "pgrst_jwt_cache_evictions_total"
+                     "pgrst_jwt_cache_evictions_total",
+                     "pgrst_jwt_cache_thrashing_total"
                    ]
