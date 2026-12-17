@@ -18,6 +18,7 @@ module PostgREST.Error
   , InternalServerError (..)
   , errorPayload
   , status
+  , code
   , noRelBetweenHint
   , noRpcHint
   )
