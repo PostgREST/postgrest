@@ -125,7 +125,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: haskell-actions/setup@32491538473d282b03c60123adbd44def9677079 # v2.13.0
+      - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
           # This must match the version in stack.yaml's resolver
           ghc-version: 9.10.3
@@ -173,7 +173,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: haskell-actions/setup@32491538473d282b03c60123adbd44def9677079 # v2.13.0
+      - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
           ghc-version: ${{ matrix.ghc }}
       - name: Cache .cabal
