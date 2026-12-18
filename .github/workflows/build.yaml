@@ -106,6 +106,7 @@ jobs:
         include:
           - name: MacOS aarch64
             runs-on: macos-15
+            cache-path: ~/.stack
             artifact: postgrest-macos-aarch64
             deps: |
               brew install botan pkgconf
@@ -113,6 +114,7 @@ jobs:
 
           - name: Windows
             runs-on: windows-2022
+            cache-path: C:\sr
             deps: |
               Add-Content $env:GITHUB_PATH $env:PGBIN
               stack exec -- pacman -Syu --noconfirm
@@ -135,7 +137,7 @@ jobs:
       - name: Cache .stack
         uses: ./.github/actions/cache-on-main
         with:
-          path: .stack
+          path: ${{ matrix.cache-path }}
           prefix: stack
           suffix: ${{ hashFiles('postgrest.cabal', 'stack.yaml.lock') }}
       - name: Cache .stack-work
