@@ -283,7 +283,6 @@ use Pool{..} sess =
         Right (Left err) -> do
           case err of
             Session.QueryError _ _ (Session.ClientError details) -> closeOnClientError slot details
-            Session.PipelineError (Session.ClientError details) -> closeOnClientError slot details
             _ -> markSlot slot $ ReturnConnection $ SessionFailedConnectionReadyForUseReason err
           pure $ Left $ SessionUsageError err
         Right (Right res) -> do

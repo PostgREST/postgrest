@@ -80,7 +80,6 @@ baseCfg =
           configDbCountAllowed = [DBCountExact],
           configDbHoistedTxSettings = ["default_transaction_isolation", "plan_filter.statement_cost_limit", "statement_timeout"],
           configDbMaxRows = Nothing,
-          configDbPipelineMode = True,
           configDbPlanEnabled = False,
           configDbPoolSize = 10,
           configDbPoolAcquisitionTimeout = 10,
