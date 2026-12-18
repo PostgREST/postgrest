@@ -224,9 +224,9 @@ jobs:
       fail-fast: false
       matrix:
         runs-on:
-          - macos-15 # aarch64-darwin
-          - ubuntu-24.04 # x86_64-linux
-          - ubuntu-24.04-arm # aarch64-linux
+          - macos-26 # aarch64-darwin
+          - ubuntu-26.04 # x86_64-linux
+          - ubuntu-26.04-arm # aarch64-linux
     name: Flake Check
     runs-on: ${{ matrix.runs-on }}
     steps:
