@@ -4,16 +4,16 @@ import os
 import re
 import signal
 import time
-import pytest
 
-from config import FIXTURES, CONFIGSDIR
+import pytest
+from config import CONFIGSDIR, FIXTURES
 from postgrest import (
     freeport,
     reset_statement_timeout,
     run,
     set_statement_timeout,
-    sleep_until_postgrest_scache_reload,
     sleep_until_postgrest_config_reload,
+    sleep_until_postgrest_scache_reload,
 )
 
 

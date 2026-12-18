@@ -204,7 +204,7 @@ rec {
     inherit (pkgs.haskell.packages."${compiler}") weeder;
   };
 }
-// pkgs.lib.optionalAttrs pkgs.stdenv.isLinux rec {
+// pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux rec {
   # Static executable.
   inherit (staticHaskellPackage) postgrestStatic;
   inherit (staticHaskellPackage) packagesStatic;

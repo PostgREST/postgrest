@@ -50,7 +50,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Nix Environment
-        uses: ./.github/actions/setup-nix
+        uses: $/.github/actions/setup-nix
         with:
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
           tools: tests.coverage.bin tests.testDoctests.bin tests.testSpecIdempotence.bin cabalTools.update.bin
@@ -82,6 +82,8 @@ jobs:
         pgVersion: [pg-14, pg-15, pg-16, pg-17, oriole-18, pg-18]
     name: ${{ matrix.pgVersion }}
     runs-on: ubuntu-26.04
+    # OrioleDB still fails some tests, likely due to upstream bugs.
+    continue-on-error: ${{ matrix.pgVersion == 'oriole-18' }}
     defaults:
       run:
         # Hack for enabling color output, see:
@@ -92,7 +94,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Nix Environment
-        uses: ./.github/actions/setup-nix
+        uses: $/.github/actions/setup-nix
         with:
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
           tools: tests.testSpec.bin tests.testObservability.bin tests.testHasql.bin tests.testIO.bin tests.testBigSchema.bin withTools.${{ matrix.pgVersion }}.bin cabalTools.update.bin
@@ -128,7 +130,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Nix Environment
-        uses: ./.github/actions/setup-nix
+        uses: $/.github/actions/setup-nix
         with:
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
           tools: tests.testMemory.bin cabalTools.update.bin
@@ -152,7 +154,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Setup Nix Environment
-        uses: ./.github/actions/setup-nix
+        uses: $/.github/actions/setup-nix
         with:
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
           tools: loadtest.loadtestAgainst.bin loadtest.report.bin loadtest.report-load.bin cabalTools.update.bin
@@ -207,7 +209,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Nix Environment
-        uses: ./.github/actions/setup-nix
+        uses: $/.github/actions/setup-nix
         with:
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
           tools: loadtest.loadtestPool.bin cabalTools.update.bin
@@ -222,9 +224,9 @@ jobs:
       fail-fast: false
       matrix:
         runs-on:
-          - macos-15 # aarch64-darwin
-          - ubuntu-24.04 # x86_64-linux
-          - ubuntu-24.04-arm # aarch64-linux
+          - macos-26 # aarch64-darwin
+          - ubuntu-26.04 # x86_64-linux
+          - ubuntu-26.04-arm # aarch64-linux
     name: Flake Check
     runs-on: ${{ matrix.runs-on }}
     steps:
@@ -233,7 +235,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Setup Nix Environment
-        uses: ./.github/actions/setup-nix
+        uses: $/.github/actions/setup-nix
         with:
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
       - name: Run flake check

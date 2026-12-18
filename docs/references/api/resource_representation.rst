@@ -17,13 +17,13 @@ Use the Accept request header to specify the acceptable format (or formats) for 
     -H "Accept: application/json"
 
 .. note::
-  
+
   The ordering of columns in the response isn't guaranteed to align with the order specified in the ``select`` clause. For example, with resource embedding:
 
   .. code-block:: bash
-    
+
     http://localhost:3000/films?select=directors(last_name,id),title
-  
+
   We may get:
 
   .. code-block:: bash
@@ -44,10 +44,10 @@ Use the Accept request header to specify the acceptable format (or formats) for 
 
 .. _builtin_media:
 
-Builtin Media Type Handlers
-===========================
+Built-in Media Type Handlers
+============================
 
-Builtin handlers are offered for common standard media types.
+Built-in handlers are offered for common standard media types.
 
 * ``text/csv`` and ``application/json``, for all API endpoints. See :ref:`tables_views` and :ref:`functions`.
 * ``application/openapi+json``, for the root endpoint. See :ref:`open-api`.
