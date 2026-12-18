@@ -15,7 +15,6 @@ extra-deps:
   - botan-low-0.2.0.1
   - configurator-pg-0.2.11
   - fuzzyset-0.2.4
-  - hasql-notifications-0.2.4.0
   - http-semantics-0.4.0
   - http2-5.4.0
   - jose-jwt-botan-0.14.0
