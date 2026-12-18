@@ -69,7 +69,7 @@ packages:
     hackage: warp-3.4.14
 snapshots:
 - completed:
-    sha256: 3286bb954fe0e7e0291ca61fac01a689b7165da9d7e8ba3c3a045be989c860fd
-    size: 732677
-    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/24/48.yaml
-  original: lts-24.48
+    sha256: 3f834afadc3b7b309e5521dcc615d18bc1d11233f2ca1104ca9604508c0ccf5d
+    size: 732538
+    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/24/72.yaml
+  original: lts-24.72
