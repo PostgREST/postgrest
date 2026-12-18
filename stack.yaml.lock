@@ -33,6 +33,13 @@ packages:
   original:
     hackage: hasql-notifications-0.2.4.0
 - completed:
+    hackage: hasql-pool-1.3.0.4@sha256:c0ded834814223b1d5ccabf78abcafa3aaa0f24971d41f18cbc4ab61e094b0a6,3075
+    pantry-tree:
+      sha256: 8ba41be16d0cefd1fb4ec0bbb13a7ab7d0c6a75ead499408856be488e85eac05
+      size: 2269
+  original:
+    hackage: hasql-pool-1.3.0.4
+- completed:
     hackage: http-semantics-0.4.0@sha256:da8a98d542b2032cc12590847179577b0208a52bb3b9aa9a07c08d27d2a1714c,1513
     pantry-tree:
       sha256: d0e08875907c0fbff71813747fd93ce7bfd4e3d4a6b979df5c137430a9130f1d
@@ -55,7 +62,7 @@ packages:
     hackage: warp-3.4.14
 snapshots:
 - completed:
-    sha256: 3286bb954fe0e7e0291ca61fac01a689b7165da9d7e8ba3c3a045be989c860fd
-    size: 732677
-    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/24/48.yaml
-  original: lts-24.48
+    sha256: 3f834afadc3b7b309e5521dcc615d18bc1d11233f2ca1104ca9604508c0ccf5d
+    size: 732538
+    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/24/72.yaml
+  original: lts-24.72
