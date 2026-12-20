@@ -22,6 +22,8 @@ tested-with:
     -- cabal on Ubuntu
     -- nix
   , GHC == 9.12.5
+    -- cabal on Ubuntu
+  , GHC == 9.14.2
 
 source-repository head
   type:     git
@@ -49,6 +51,11 @@ common defaults-and-shared
                       --   see https://github.com/commercialhaskell/stack/issues/3918
   ghc-options:        -j -Werror -Wall -fwarn-identities
                       -fno-spec-constr -optP-Wno-nonportable-include-path
+
+  if impl(ghc >= 9.14)
+                      -- Gives us false warnings for code that is provably correct.
+                      -- Could be refactored with some effort, but might not be worth it.
+    ghc-options:      -Wno-incomplete-record-selectors
 
 common build-mode-opts
   if flag(dev)
@@ -122,7 +129,7 @@ library hasql
                     , bytestring                >= 0.10.8.2 && < 0.13
                     , bytestring-strict-builder >= 0.4.5.1 && < 0.5
                     , bytestring-tree-builder   >= 0.2.7.8 && < 0.3
-                    , containers                >= 0.6 && < 0.8
+                    , containers                >= 0.6 && < 0.9
                     , contravariant             >= 1.3 && < 2
                     , dlist                     >= 0.8 && < 0.9 || >= 1 && < 2
                     , hashable                  >= 1.2 && < 2
@@ -208,7 +215,7 @@ library
                       PostgREST.TimeIt
                       PostgREST.Unix
                       PostgREST.Version
-  build-depends:      base                      >= 4.9 && < 4.22
+  build-depends:      base                      >= 4.9 && < 4.23
                     , HTTP                      >= 4000.3.7 && < 4000.6
                     , Ranged-sets               >= 0.3 && < 0.6
                     , aeson                     >= 2.0.3 && < 2.3
@@ -218,7 +225,7 @@ library
                     , case-insensitive          >= 1.2 && < 1.3
                     , cassava                   >= 0.4.5 && < 0.6
                     , configurator-pg           >= 0.2.11 && < 0.3
-                    , containers                >= 0.5.7 && < 0.8
+                    , containers                >= 0.5.7 && < 0.9
                     , cookie                    >= 0.4.2 && < 0.6
                     -- transitive dependency through at least jose-jwt
                     -- 2.0.0 starts being heavily vibe-coded, so rejecting that on purpose
@@ -251,7 +258,7 @@ library
                     , streaming-commons         >= 0.2.3.1 && < 0.3
                     , swagger2                  >= 2.4 && < 2.9
                     , text                      >= 2.1.2 && < 2.2
-                    , time                      >= 1.6 && < 1.15
+                    , time                      >= 1.6 && < 1.16
                     , unordered-containers      >= 0.2.8 && < 0.3
                     , unix-compat               >= 0.5.4 && < 0.8
                     , vector                    >= 0.11 && < 0.14
@@ -277,8 +284,8 @@ executable postgrest
   import:             defaults-and-shared, build-mode-opts
   hs-source-dirs:     src/executable
   main-is:            Main.hs
-  build-depends:      base                >= 4.9 && < 4.22
-                    , containers          >= 0.5.7 && < 0.8
+  build-depends:      base                >= 4.9 && < 4.23
+                    , containers          >= 0.5.7 && < 0.9
                     , postgrest
                     , protolude           >= 0.3.1 && < 0.4
   ghc-options:        -threaded -rtsopts "-with-rtsopts=-N -I0 -qg -A16m"
@@ -347,14 +354,14 @@ test-suite spec
                       Feature.RollbackSpec
                       Feature.RpcPreRequestGucsSpec
                       SpecHelper
-  build-depends:      base              >= 4.9 && < 4.22
+  build-depends:      base              >= 4.9 && < 4.23
                     , aeson             >= 2.0.3 && < 2.3
                     , aeson-qq          >= 0.8.1 && < 0.9
                     , async             >= 2.1.1 && < 2.3
                     , base64-bytestring >= 1 && < 1.3
                     , bytestring        >= 0.10.8 && < 0.13
                     , case-insensitive  >= 1.2 && < 1.3
-                    , containers        >= 0.5.7 && < 0.8
+                    , containers        >= 0.5.7 && < 0.9
                     , postgrest:hasql
                     , heredoc           >= 0.2 && < 0.3
                     , hspec             >= 2.3 && < 2.12
@@ -373,7 +380,7 @@ test-suite spec
                     , regex-tdfa        >= 1.2.2 && < 1.4
                     , scientific        >= 0.3.4 && < 0.4
                     , text              >= 1.2.2 && < 2.2
-                    , time              >= 1.6 && < 1.15
+                    , time              >= 1.6 && < 1.16
                     , transformers-base >= 0.4.4 && < 0.5
                     , wai               >= 3.2.1 && < 3.3
                     , wai-extra         >= 3.0.19 && < 3.2
@@ -391,7 +398,7 @@ test-suite observability
                       Observation.MetricsSpec
                       Observation.PoolSpec
                       Observation.SchemaCacheSpec
-  build-depends:      base              >= 4.9 && < 4.22
+  build-depends:      base              >= 4.9 && < 4.23
                     , async             >= 2.1.1 && < 2.3
                     , base64-bytestring >= 1 && < 1.3
                     , bytestring        >= 0.10.8 && < 0.13
@@ -416,7 +423,7 @@ benchmark loadtest-pool
   type:               exitcode-stdio-1.0
   hs-source-dirs:     test/bench/pool
   main-is:            Main.hs
-  build-depends:      base >= 4.9 && < 4.22
+  build-depends:      base >= 4.9 && < 4.23
                     , async             >= 2.1.1 && < 2.3
                     , postgrest:hasql
                     , transformers
@@ -428,14 +435,14 @@ test-suite hasql-pool
   default-extensions: LambdaCase
   hs-source-dirs:     test/hasql/pool
   main-is:            Main.hs
-  build-depends:      base              >= 4.9 && < 4.22
+  build-depends:      base              >= 4.9 && < 4.23
                     , postgrest:hasql
                     , hspec             >= 2.3 && < 2.12
                     , protolude         >= 0.3.1 && < 0.4
                     , random            >= 1.2 && < 1.4
                     , stm                       >= 2.5 && < 3
                     , text              >= 1.2.2 && < 2.2
-                    , time              >= 1.6 && < 1.15
+                    , time              >= 1.6 && < 1.16
   ghc-options:        -threaded -O0 -fwrite-ide-info
 
 test-suite hasql-statements
@@ -444,7 +451,7 @@ test-suite hasql-statements
   default-extensions: LambdaCase
   hs-source-dirs:     test/hasql/statements
   main-is:            Main.hs
-  build-depends:      base              >= 4.9 && < 4.22
+  build-depends:      base              >= 4.9 && < 4.23
                     , contravariant-extras >= 0.3.5.2 && < 0.4
                     , hspec             >= 2.3 && < 2.12
                     , postgrest:hasql
@@ -457,7 +464,7 @@ test-suite doctests
   type:               exitcode-stdio-1.0
   hs-source-dirs:     test/doc
   main-is:            Main.hs
-  build-depends:      base              >= 4.9 && < 4.22
+  build-depends:      base              >= 4.9 && < 4.23
                     , doctest-parallel  >= 0.4
                     , postgrest
                     , pretty-simple

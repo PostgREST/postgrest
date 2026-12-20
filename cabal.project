@@ -1,7 +1,15 @@
 packages: postgrest.cabal
 tests: true
 allow-newer:
+  , botan-bindings:base
+  , botan-low:base
   , fuzzyset:text
+  , insert-ordered-containers:base
+  , protolude:base
+  , protolude:containers
+  , swagger2:base
+  , swagger2:template-haskell
+  , swagger2:time
 
 -- https://github.com/martijnbastiaan/doctest-parallel/blob/main/example/README.md#cabalproject
 write-ghc-environment-files: always
