@@ -10,9 +10,11 @@ jobs:
     name: Bump version
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Nix Environment
+        uses: $/.github/actions/setup-nix
         with:
-          persist-credentials: false
+          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+          tools: release.release.bin
 
       - name: Configure Git identity
         id: configure-bot
@@ -20,12 +22,6 @@ jobs:
         with:
           client-id: ${{ vars.POSTGREST_CI_APP_ID }}
           private-key: ${{ secrets.POSTGREST_CI_PRIVATE_KEY }}
-
-      - name: Setup Nix Environment
-        uses: $/.github/actions/setup-nix
-        with:
-          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
-          tools: release.release.bin
 
       - name: Push bump version commit
         env:
