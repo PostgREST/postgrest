@@ -20,7 +20,6 @@ tested-with:
     -- stack on MacOS, Windows
   , GHC == 9.10.3
     -- cabal on Ubuntu
-  , GHC == 9.12.3
     -- nix
   , GHC == 9.12.5
 

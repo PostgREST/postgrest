@@ -161,7 +161,7 @@ jobs:
   cabal:
     strategy:
       matrix:
-        ghc: ['9.10.3', '9.12.3']
+        ghc: ['9.10.3', '9.12.5']
       fail-fast: false
     name: Cabal - Linux x86-64 - GHC ${{ matrix.ghc }}
     runs-on: ubuntu-26.04
