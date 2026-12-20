@@ -57,36 +57,31 @@ _: prev: {
   # Before upgrading fuzzyset to 0.3, check: https://github.com/PostgREST/postgrest/issues/3329
   fuzzyset = prev.fuzzyset_0_2_4;
 
-  # TODO: Remove once available in nixpkgs
-  aeson-jsonpath = prev.callHackageDirect {
-    pkg = "aeson-jsonpath";
-    ver = "0.4.2.0";
-    sha256 = "sha256-K+3brf1zjSSjojtSCXFrip5rrP7AO/S4zndAxAnvEfc=";
+  crypton = prev.callHackageDirect {
+    pkg = "crypton";
+    ver = "1.0.6";
+    sha256 = "sha256-EOBtIckmIRCQ7rtPBVxN1fVVfHFkjBmbj/nbR/8MuXg=";
   } { };
 
-  http2 = prev.callHackageDirect {
-    pkg = "http2";
-    ver = "5.4.0";
-    sha256 = "sha256-PeEWVd61bQ8G7LvfLeXklzXqNJFaAjE2ecRMWJZESPE=";
+  crypton-x509 = prev.callHackageDirect {
+    pkg = "crypton-x509";
+    ver = "1.8.0";
+    sha256 = "sha256-wxU8Ou52UCuCT2gbxqPKssteIVGUyg5WEbv1xRIyZTg=";
   } { };
 
-  http-semantics = prev.callHackageDirect {
-    pkg = "http-semantics";
-    ver = "0.4.0";
-    sha256 = "sha256-rh0z51EKvsu5rQd5n2z3fSRjjEObouNZSBPO9NFYOF0=";
-  } { };
-
-  network-run = prev.callHackageDirect {
-    pkg = "network-run";
-    ver = "0.5.0";
-    sha256 = "sha256-vbXh+CzxDsGApjqHxCYf/ijpZtUCApFbkcF5gyN0THU=";
-  } { };
-
-  warp = lib.dontCheck (
+  insert-ordered-containers = lib.doJailbreak (
     prev.callHackageDirect {
-      pkg = "warp";
-      ver = "3.4.14";
-      sha256 = "sha256-RnoOUlC6dOP0sK/tYAJCX1oLzVFG1GILUY+yVbmvW8Y=";
+      pkg = "insert-ordered-containers";
+      ver = "0.2.7";
+      sha256 = "sha256-ssR5j6szcbolUnf1IK/e3m8ybJXDzBRjm1naFpw7yKc=";
+    } { }
+  );
+
+  swagger2 = lib.doJailbreak (
+    prev.callHackageDirect {
+      pkg = "swagger2";
+      ver = "2.8.10";
+      sha256 = "sha256-5fHADplXVqQ3JqJhFBcrpk5AKXC99c9xCNs7oBabH30=";
     } { }
   );
 }
