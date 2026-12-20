@@ -20,8 +20,9 @@ tested-with:
     -- stack on MacOS, Windows
   , GHC == 9.10.3
     -- cabal on Ubuntu
-    -- nix
   , GHC == 9.12.3
+    -- nix
+  , GHC == 9.12.5
 
 source-repository head
   type:     git
@@ -128,7 +129,7 @@ library hasql
                     , hashable                  >= 1.2 && < 2
                     , hashtables                >= 1.1 && < 2
                     , mtl                       >= 2.2 && < 3
-                    , postgresql-binary         >= 0.14.2 && < 0.15
+                    , postgresql-binary         >= 0.14.2 && < 0.16
                     , postgresql-libpq          >= 0.10.1 && < 0.12
                     , profunctors               >= 5.1 && < 6
                     , ptr                       >= 0.16.7.2 && < 0.17
