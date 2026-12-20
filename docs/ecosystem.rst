@@ -76,6 +76,7 @@ Extensions
 * `aiodata <https://github.com/Exahilosys/aiodata>`_ - Python, event-based proxy and caching client.
 * `pg-safeupdate <https://github.com/eradman/pg-safeupdate>`_ - prevent full-table updates or deletes
 * `postgrest-node <https://github.com/seveibar/postgrest-node>`_ - Run a PostgREST server in Node.js via npm module
+* `postgrest-paymos <https://github.com/Paymos-labs/postgrest-paymos>`_ - PostgreSQL/PostgREST RPC receiver and RLS schema for `Paymos <https://paymos.io/docs/webhooks/verify>`_ HMAC-SHA256 webhooks
 * `PostgREST-writeAPI <https://github.com/ppKrauss/PostgREST-writeAPI>`_ - generate Nginx rewrite rules to fit an OpenAPI spec
 
 .. _clientside_libraries:
