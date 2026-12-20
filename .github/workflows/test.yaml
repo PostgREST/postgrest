@@ -76,7 +76,7 @@ jobs:
       fail-fast: false
       matrix:
         # Latest version is tested via `coverage` above.
-        pgVersion: [pg-14, pg-15, pg-16, pg-17, oriole-18, pg-18]
+        pgVersion: [pg-15, pg-16, pg-17, oriole-18, pg-18]
     name: ${{ matrix.pgVersion }}
     runs-on: ubuntu-26.04
     # OrioleDB still fails some tests, likely due to upstream bugs.

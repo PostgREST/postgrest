@@ -19,7 +19,7 @@ import Data.HashMap.Strict qualified as HM
 import Data.Text qualified as T
 
 import Hasql.Session (Session, statement)
-import PostgREST.Config.PgVersion (PgVersion (..), pgVersion150)
+import PostgREST.Config.PgVersion (PgVersion (..))
 
 import Hasql.Decoders qualified as HD
 import Hasql.Encoders qualified as HE
@@ -137,8 +137,8 @@ queryDbSettings preConfFunc =
           :: Text
     decodeSettings = HD.rowList $ (,) <$> HH.column HD.text <*> HH.column HD.text
 
-queryRoleSettings :: PgVersion -> Session (RoleSettings, RoleIsolationLvl)
-queryRoleSettings pgVer =
+queryRoleSettings :: Session (RoleSettings, RoleIsolationLvl)
+queryRoleSettings =
   SQL.transactionNoRetry SQL.ReadCommitted SQL.Read $ SQL.statement mempty $ SQL.Statement sql HE.noParams (processRows <$> rows) True
   where
     sql =
@@ -168,14 +168,10 @@ queryRoleSettings pgVer =
         i.value as iso_lvl,
         coalesce(array_agg(row(kv.key, kv.value)) filter (where key <> 'default_transaction_isolation'), '{}') as role_settings
       from kv_settings kv
-      join pg_settings ps on ps.name = kv.key and (ps.context = 'user' ${hasParameterPrivilege})
+      join pg_settings ps on ps.name = kv.key and (ps.context = 'user' or has_parameter_privilege(quote_ident(current_user)::regrole::oid, ps.name, 'set'))
       left join iso_setting i on i.rolname = kv.rolname
       group by kv.rolname, i.value;
     |]
-
-    hasParameterPrivilege
-      | pgVer >= pgVersion150 = "or has_parameter_privilege(quote_ident(current_user)::regrole::oid, ps.name, 'set')"
-      | otherwise = ""
 
     processRows :: [(Text, Maybe Text, [(Text, Text)])] -> (RoleSettings, RoleIsolationLvl)
     processRows rs =
