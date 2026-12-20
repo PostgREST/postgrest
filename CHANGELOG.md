@@ -39,6 +39,9 @@ All notable changes to this project will be documented in this file. From versio
 - The config `url-use-legacy-target-names` is now disabled by default by @taimoorzaeem in #5470.
   + To allow the use of the deprecated feature, set the config to `true`.
   + The config option will be removed in the next major release and default behavior will continue.
+- Drop support for PostgreSQL EOL version 14 by @wolfgangwalther in #5499.
+  + PostgreSQL 14 end of life was in 2026 ([ref](https://www.postgresql.org/support/versioning/))
+  + Upgrade your PostgreSQL version to at least 15 to use this new PostgREST version.
 
 ## [16.8] - 2026-12-10
 

@@ -124,7 +124,7 @@ For an invalid time zone, PostgREST returns a database error.
 
 .. warning::
 
-  The header value in not allowed to exceed 24 characters in Postgres versions lower than ``18.6``, ``17.11``, ``16.15``, ``15.19`` and ``14.24``. :ref:`PGRST129 <pgrst129>` error will returned if it is violated.
+  The header value in not allowed to exceed 24 characters in Postgres versions lower than ``18.6``, ``17.11``, ``16.15`` and ``15.19``. :ref:`PGRST129 <pgrst129>` error will returned if it is violated.
   This is a mitigation for PostgreSQL `CVE-2026-14669 <https://www.postgresql.org/support/security/CVE-2026-14669>`_.
 
   .. code-block:: bash

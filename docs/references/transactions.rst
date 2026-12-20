@@ -278,7 +278,7 @@ Settings with privileged context
 Settings that have a context which requires privileges won't be applied by default. This is so we don't cause permission errors.
 For more details see `Understanding Postgres Parameter Context <https://www.enterprisedb.com/blog/understanding-postgres-parameter-context>`_.
 
-However, starting from PostgreSQL 15, you can grant privileges for these settings with:
+However, you can grant privileges for these settings with:
 
 .. code-block:: postgres
 

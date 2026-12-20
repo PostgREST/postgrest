@@ -170,7 +170,6 @@ waitForSchemaCacheLoaded = atomically . (check <=< readTMVar) . getSCStatusTMVar
 readInDbConfig :: Bool -> AppState -> IO ()
 readInDbConfig startingUp appState@AppState{stateObserver = observer} = do
   oldConf <- getConfig appState
-  pgVer <- getPgVersion appState
   dbSettings <-
     if configDbConfig oldConf then do
       qDbSettings <- usePool appState (queryDbSettings (quoteQi <$> configDbPreConfig oldConf))
@@ -183,7 +182,7 @@ readInDbConfig startingUp appState@AppState{stateObserver = observer} = do
       pure mempty
   (roleSettings, roleIsolationLvl) <-
     if configDbConfig oldConf then do
-      rSettings <- usePool appState (queryRoleSettings pgVer)
+      rSettings <- usePool appState queryRoleSettings
       case rSettings of
         Left e -> do
           observer $ QueryRoleSettingsErrorObs e

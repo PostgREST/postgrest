@@ -89,10 +89,6 @@ let
       postgresql = withPgExtensions pkgs.postgresql_15;
     }
     {
-      name = "pg-14";
-      postgresql = withPgExtensions pkgs.postgresql_14;
-    }
-    {
       name = "oriole-18";
       postgresql = withPgExtensions pkgs.orioledb;
       config = "

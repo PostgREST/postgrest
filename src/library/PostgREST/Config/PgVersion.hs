@@ -3,7 +3,6 @@
 module PostgREST.Config.PgVersion
   ( PgVersion (..)
   , minimumPgVersion
-  , pgVersion150
   , pgVersion160
   , pgVersion170
   , pgVersion180
@@ -12,7 +11,6 @@ module PostgREST.Config.PgVersion
   , pgVersion1711
   , pgVersion1615
   , pgVersion1519
-  , pgVersion1424
   , timezoneGucInvalid
   )
 where
@@ -33,10 +31,7 @@ instance Ord PgVersion where
 
 -- | Tells the minimum PostgreSQL version required by this version of PostgREST
 minimumPgVersion :: PgVersion
-minimumPgVersion = pgVersion140
-
-pgVersion140 :: PgVersion
-pgVersion140 = PgVersion 140000 "14.0" "14.0"
+minimumPgVersion = pgVersion150
 
 pgVersion150 :: PgVersion
 pgVersion150 = PgVersion 150000 "15.0" "15.0"
@@ -66,9 +61,6 @@ pgVersion1615 = PgVersion 160015 "16.15" "16.15"
 pgVersion1519 :: PgVersion
 pgVersion1519 = PgVersion 150019 "15.19" "15.19"
 
-pgVersion1424 :: PgVersion
-pgVersion1424 = PgVersion 140024 "14.24" "14.24"
-
 timezoneGucInvalid :: PgVersion -> Bool
 timezoneGucInvalid currVer = any inRange validationRanges
   where
@@ -77,6 +69,5 @@ timezoneGucInvalid currVer = any inRange validationRanges
       [ (pgVersion180, pgVersion186),
         (pgVersion170, pgVersion1711),
         (pgVersion160, pgVersion1615),
-        (pgVersion150, pgVersion1519),
-        (pgVersion140, pgVersion1424)
+        (pgVersion150, pgVersion1519)
       ]
