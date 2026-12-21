@@ -111,7 +111,7 @@ For instance, assume we have created this function in the database.
     json_item json;
   BEGIN
     FOR json_item IN SELECT jsonb_array_elements(p_json) LOOP
-      UPDATE data_table SET data_text_column = (json_item->>'data_text')::text 
+      UPDATE data_table SET data_text_column = (json_item->>'data_text')::text
         WHERE data_int_column = (json_item->>'data_int')::integer;
     END LOOP;
   END;
@@ -213,18 +213,6 @@ as in ``{1,2,3,4}``. Note that the curly brackets have to be urlencoded(``{`` is
 .. code-block:: bash
 
   curl "http://localhost:3000/rpc/plus_one?arr=%7B1,2,3,4%7D'"
-
-.. note::
-
-   For versions prior to PostgreSQL 10, to pass a PostgreSQL native array on a POST payload, you need to quote it and use an array literal:
-
-   .. code-block:: bash
-
-     curl "http://localhost:3000/rpc/plus_one" \
-       -X POST -H "Content-Type: application/json" \
-       -d '{ "arr": "{1,2,3,4}" }'
-
-   In these versions we recommend using function parameters of type JSON to accept arrays from the client.
 
 .. _functions_variadic:
 
