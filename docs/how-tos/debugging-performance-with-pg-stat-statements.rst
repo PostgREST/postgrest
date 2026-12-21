@@ -8,7 +8,7 @@ This how-to shows how to get a query identifier through PostgREST and then use i
 .. important::
 
   - :ref:`db-plan-enabled` must be enabled in PostgREST.
-  - PostgreSQL 14 or newer with ``pg_stat_statements`` available.
+  - The ``pg_stat_statements`` module must be loaded.
 
 Get the Query Identifier from PostgREST
 ---------------------------------------
