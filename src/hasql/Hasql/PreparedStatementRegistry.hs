@@ -14,8 +14,22 @@ import Hasql.Prelude hiding (lookup, reset)
 
 import Hasql.LibPq14 qualified as Pq
 
+-- |
+-- Local statement key.
+data LocalKey
+  = LocalKey !ByteString ![Pq.Oid]
+  deriving (Eq, Show)
+
+instance Hashable LocalKey where
+  {-# INLINE hashWithSalt #-}
+  hashWithSalt salt (LocalKey template _) =
+    hashWithSalt salt template
+
 data PreparedStatementRegistry
-  = PreparedStatementRegistry !(A.BasicHashTable LocalKey ByteString) !(IORef Word)
+  = PreparedStatementRegistry
+  { table :: !(A.BasicHashTable LocalKey ByteString),
+    counter :: !(IORef Word)
+  }
 
 {-# INLINEABLE new #-}
 new :: IO PreparedStatementRegistry
@@ -24,7 +38,7 @@ new =
 
 {-# INLINEABLE update #-}
 update :: LocalKey -> (ByteString -> IO (Bool, a)) -> (ByteString -> IO a) -> PreparedStatementRegistry -> IO a
-update localKey onNewRemoteKey onOldRemoteKey (PreparedStatementRegistry table counter) =
+update localKey onNewRemoteKey onOldRemoteKey PreparedStatementRegistry{..} =
   lookup >>= maybe new' old
   where
     lookup =
@@ -53,14 +67,3 @@ reset (PreparedStatementRegistry table counter) = do
     entries <- A.toList table
     forM_ entries \(k, _) -> A.delete table k
   writeIORef counter 0
-
--- |
--- Local statement key.
-data LocalKey
-  = LocalKey !ByteString ![Pq.Oid]
-  deriving (Eq, Show)
-
-instance Hashable LocalKey where
-  {-# INLINE hashWithSalt #-}
-  hashWithSalt salt (LocalKey template _) =
-    hashWithSalt salt template
