@@ -13,7 +13,7 @@ This is an alternative to chapter :ref:`sql_user_management`, solely using the P
 - PostgreSQL's users and passwords (i. e. the stuff in :code:`pg_authid`) are also used at the PostgREST level.
 
 .. note::
-  Only PostgreSQL users with SCRAM-SHA-256 password hashes (the default since PostgreSQL v14) are supported.
+  Only PostgreSQL users with SCRAM-SHA-256 password hashes (the default) are supported.
 
 .. warning::
 

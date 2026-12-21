@@ -64,14 +64,6 @@ SQL code can access claims through PostgREST :ref:`tx_settings`. For instance to
 
   current_setting('request.jwt.claims', true)::json->>'email';
 
-.. note::
-
-  For PostgreSQL < 14
-
-  .. code:: sql
-
-    current_setting('request.jwt.claim.email', true);
-
 This allows JWT generation services to include extra information and your database code to react to it. For instance the RLS example could be modified to use this ``current_setting`` rather than ``current_user``. The second ``'true'`` argument tells ``current_setting`` to return NULL if the setting is missing from the current configuration.
 
 Hybrid User-Group Roles
