@@ -51,10 +51,6 @@ And use it as a return type on a function, to make it a handler.
     select st_astwkb(geom) from lines where id = get_line.id;
   $$ language sql;
 
-.. note::
-
-   For PostgreSQL <= 12, you'll need a cast on the function body :code:`st_astwkb(geom)::"application/vnd.twkb"`.
-
 Now you can request the ``TWKB`` output like so:
 
 .. code-block:: bash
