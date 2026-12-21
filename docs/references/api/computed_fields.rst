@@ -70,6 +70,6 @@ Ordering on Computed Fields
 
 .. note::
 
-   - PostgreSQL 12 introduced `generated columns <https://www.postgresql.org/docs/12/ddl-generated-columns.html>`_, which can also compute a value based on other columns. However they're stored, not virtual.
+   - PostgreSQL 12 introduced `generated columns <https://www.postgresql.org/docs/current/ddl-generated-columns.html>`_, which can also compute a value based on other columns. However they're stored, not virtual.
    - "computed fields" are documented on https://www.postgresql.org/docs/current/rowtypes.html#ROWTYPES-USAGE (search for "computed fields")
    - On previous PostgREST versions this feature was documented with the name of "computed columns".
