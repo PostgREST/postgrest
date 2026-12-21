@@ -98,4 +98,4 @@ data Statement params result
 -- * Use @some_expression <> ALL($1)@ instead of @some_expression NOT IN ($1)@
 --
 -- For details refer to
--- <https://www.postgresql.org/docs/9.6/static/functions-comparisons.html#AEN20944 the PostgreSQL docs>.
+-- <https://www.postgresql.org/docs/current/functions-comparisons.html#FUNCTIONS-COMPARISONS-ANY-SOME in the PostgreSQL docs>.
