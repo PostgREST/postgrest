@@ -72,8 +72,8 @@ let
         export PGRST_JWT_SECRET
         export PGRST_ADMIN_SERVER_PORT
 
-        exec ${cabal-install}/bin/cabal v2-run ${devCabalOptions} --verbose=0 -- \
-          postgrest "''${_arg_leftovers[@]}"
+        exec ${cabal-install}/bin/cabal v2-run ${devCabalOptions} --verbose=0 \
+          exe:postgrest -- "''${_arg_leftovers[@]}"
       '';
 
   runProfiled =
