@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file. From versio
 - Speed up cases where there is no connection pool contention by avoiding a timer creation by @diogob in #5409
 - Improve JWT verification for the [EcDSA algorithms](https://docs.postgrest.org/en/latest/references/auth.html#jwt-signing-algorithms) by @steve-chavez, @taimoorzaeem in #5403, #5428
   + `ES256` is ~9x faster, `ES384` and `ES512` are ~7.5x faster according to our benchmarks.
+- Tune [garbage collection](https://docs.postgrest.org/en/latest/explanations/ghc.html#garbage-collection) for higher throughput by @steve-chavez in #5222
 
 #### API
 
