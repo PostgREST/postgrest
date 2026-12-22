@@ -105,31 +105,31 @@ newtype Value a = Value (Value.Value a)
 -- Encoder of @INT4@ values.
 {-# INLINEABLE int4 #-}
 int4 :: Value Int32
-int4 = Value (Value.unsafePTIWithShow PTI.int4 (const A.int4_int32))
+int4 = Value (Value.unsafePTIWithShow PTI.int4 A.int4_int32)
 
 -- |
 -- Encoder of @TEXT@ values.
 {-# INLINEABLE text #-}
 text :: Value Text
-text = Value (Value.unsafePTIWithShow PTI.text (const A.text_strict))
+text = Value (Value.unsafePTIWithShow PTI.text A.text_strict)
 
 -- |
 -- Encoder of @BYTEA@ values.
 {-# INLINEABLE bytea #-}
 bytea :: Value ByteString
-bytea = Value (Value.unsafePTIWithShow PTI.bytea (const A.bytea_strict))
+bytea = Value (Value.unsafePTIWithShow PTI.bytea A.bytea_strict)
 
 -- |
 -- Encoder of @JSON@ values from raw JSON as lazy ByteString.
 {-# INLINEABLE jsonLazyBytes #-}
 jsonLazyBytes :: Value LazyByteString.ByteString
-jsonLazyBytes = Value (Value.unsafePTIWithShow PTI.json (const A.json_bytes_lazy))
+jsonLazyBytes = Value (Value.unsafePTIWithShow PTI.json A.json_bytes_lazy)
 
 -- |
 -- Encoder of @JSONB@ values from raw JSON as lazy ByteString.
 {-# INLINEABLE jsonbLazyBytes #-}
 jsonbLazyBytes :: Value LazyByteString.ByteString
-jsonbLazyBytes = Value (Value.unsafePTIWithShow PTI.jsonb (const A.jsonb_bytes_lazy))
+jsonbLazyBytes = Value (Value.unsafePTIWithShow PTI.jsonb A.jsonb_bytes_lazy)
 
 -- |
 -- Identifies the value with the PostgreSQL's \"unknown\" type,
@@ -144,13 +144,13 @@ jsonbLazyBytes = Value (Value.unsafePTIWithShow PTI.jsonb (const A.jsonb_bytes_l
 -- it is the only encoder that doesn't use the binary format.
 {-# INLINEABLE unknown #-}
 unknown :: Value ByteString
-unknown = Value (Value.unsafePTIWithShow PTI.textUnknown (const A.bytea_strict))
+unknown = Value (Value.unsafePTIWithShow PTI.textUnknown A.bytea_strict)
 
 -- |
 -- Lift an array encoder into a value encoder.
 array :: Array a -> Value a
 array (Array (Array.Array valueOID arrayOID arrayEncoder renderer)) =
-  let encoder env input = A.array (PTI.oidWord32 valueOID) (arrayEncoder env input)
+  let encoder input = A.array (PTI.oidWord32 valueOID) (arrayEncoder input)
   in  Value (Value.Value arrayOID arrayOID encoder renderer)
 
 -- |
@@ -221,5 +221,5 @@ dimension foldl (Array imp) = Array (Array.dimension foldl imp)
 -- Composite or row-types encoder.
 data Composite a
   = Composite
-      (a -> Bool -> A.Composite)
+      (a -> A.Composite)
       (a -> [C.TextBuilder])

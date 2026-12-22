@@ -12,13 +12,13 @@ import Hasql.Decoders.Row qualified as Row
 import Hasql.LibPq14 qualified as LibPQ
 
 newtype Result a
-  = Result (ReaderT (Bool, LibPQ.Result) (ExceptT ResultError IO) a)
+  = Result (ReaderT LibPQ.Result (ExceptT ResultError IO) a)
   deriving (Applicative, Functor, Monad)
 
 {-# INLINE run #-}
-run :: Result a -> Bool -> LibPQ.Result -> IO (Either ResultError a)
-run (Result reader) idt result =
-  runExceptT (runReaderT reader (idt, result))
+run :: Result a -> LibPQ.Result -> IO (Either ResultError a)
+run (Result reader) result =
+  runExceptT (runReaderT reader result)
 
 {-# INLINE noResult #-}
 noResult :: Result ()
@@ -30,7 +30,7 @@ checkExecStatus :: [LibPQ.ExecStatus] -> Result ()
 checkExecStatus expectedList =
   {-# SCC "checkExecStatus" #-}
   do
-    status <- Result $ ReaderT $ \(_, result) -> lift $ LibPQ.resultStatus result
+    status <- Result $ ReaderT $ \result -> lift $ LibPQ.resultStatus result
     unless (status `elem` expectedList) $ do
       case status of
         LibPQ.BadResponse -> serverError
@@ -48,7 +48,7 @@ serverError :: Result ()
 serverError =
   Result
     $ ReaderT
-    $ \(_, result) -> ExceptT $ do
+    $ \result -> ExceptT $ do
       code <-
         fold <$> LibPQ.resultErrorField result LibPQ.DiagSqlstate
       message <-
@@ -66,14 +66,14 @@ maybe rowDec =
     checkExecStatus [LibPQ.TuplesOk]
     Result
       $ ReaderT
-      $ \(integerDatetimes, result) -> ExceptT $ do
+      $ \result -> ExceptT $ do
         maxRows <- LibPQ.ntuples result
         case maxRows of
           0 -> return (Right Nothing)
           1 -> do
             maxCols <- LibPQ.nfields result
             let fromRowError (col, err) = RowError 0 col err
-            fmap Just . first fromRowError <$> Row.run rowDec (result, 0, maxCols, integerDatetimes)
+            fmap Just . first fromRowError <$> Row.run rowDec (result, 0, maxCols)
           _ -> return (Left (UnexpectedAmountOfRows (rowToInt maxRows)))
   where
     rowToInt (LibPQ.Row n) =
@@ -86,13 +86,13 @@ single rowDec =
     checkExecStatus [LibPQ.TuplesOk]
     Result
       $ ReaderT
-      $ \(integerDatetimes, result) -> ExceptT $ do
+      $ \result -> ExceptT $ do
         maxRows <- LibPQ.ntuples result
         case maxRows of
           1 -> do
             maxCols <- LibPQ.nfields result
             let fromRowError (col, err) = RowError 0 col err
-            first fromRowError <$> Row.run rowDec (result, 0, maxCols, integerDatetimes)
+            first fromRowError <$> Row.run rowDec (result, 0, maxCols)
           _ -> return (Left (UnexpectedAmountOfRows (rowToInt maxRows)))
   where
     rowToInt (LibPQ.Row n) =
@@ -106,13 +106,13 @@ foldr step init rowDec =
     checkExecStatus [LibPQ.TuplesOk]
     Result
       $ ReaderT
-      $ \(integerDatetimes, result) -> ExceptT $ do
+      $ \result -> ExceptT $ do
         maxRows <- LibPQ.ntuples result
         maxCols <- LibPQ.nfields result
         accRef <- newIORef init
         failureRef <- newIORef Nothing
         forMToZero_ (rowToInt maxRows) $ \rowIndex -> do
-          rowResult <- Row.run rowDec (result, intToRow rowIndex, maxCols, integerDatetimes)
+          rowResult <- Row.run rowDec (result, intToRow rowIndex, maxCols)
           case rowResult of
             Left (!colIndex, !x) -> writeIORef failureRef (Just (RowError rowIndex colIndex x))
             Right !x -> modifyIORef accRef (step x)

@@ -5,25 +5,25 @@ import PostgreSQL.Binary.Decoding qualified as A
 import Hasql.Prelude hiding (replicateM)
 
 newtype Array a
-  = Array (ReaderT Bool A.Array a)
+  = Array (A.Array a)
   deriving (Functor)
 
 {-# INLINE run #-}
-run :: Array a -> Bool -> A.Value a
-run (Array imp) env =
-  A.array (runReaderT imp env)
+run :: Array a -> A.Value a
+run (Array imp) =
+  A.array imp
 
 {-# INLINE dimension #-}
 dimension :: (forall m. (Monad m) => Int -> m a -> m b) -> Array a -> Array b
 dimension replicateM (Array imp) =
-  Array $ ReaderT $ \env -> A.dimensionArray replicateM (runReaderT imp env)
+  Array $ A.dimensionArray replicateM imp
 
 {-# INLINE value #-}
-value :: (Bool -> A.Value a) -> Array (Maybe a)
+value :: A.Value a -> Array (Maybe a)
 value decoder' =
-  Array $ ReaderT $ A.nullableValueArray . decoder'
+  Array $ A.nullableValueArray decoder'
 
 {-# INLINE nonNullValue #-}
-nonNullValue :: (Bool -> A.Value a) -> Array a
+nonNullValue :: A.Value a -> Array a
 nonNullValue decoder' =
-  Array $ ReaderT $ A.valueArray . decoder'
+  Array $ A.valueArray decoder'

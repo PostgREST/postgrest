@@ -18,8 +18,6 @@ data Connection
       -- ^ Whether prepared statements are allowed.
       !(MVar LibPQ.Connection)
       -- ^ Lower level libpq connection.
-      !Bool
-      -- ^ Integer datetimes.
       !PreparedStatementRegistry.PreparedStatementRegistry
       -- ^ Prepared statement registry.
 
@@ -39,17 +37,16 @@ acquire settings =
     pqConnection <- lift (IO.acquireConnection (Config.connectionString config))
     lift (IO.checkConnectionStatus pqConnection) >>= traverse_ throwError
     lift (IO.initConnection pqConnection)
-    integerDatetimes <- lift (IO.getIntegerDatetimes pqConnection)
     registry <- lift IO.acquirePreparedStatementRegistry
     pqConnectionRef <- lift (newMVar pqConnection)
-    pure (Connection (Config.usePreparedStatements config) pqConnectionRef integerDatetimes registry)
+    pure (Connection (Config.usePreparedStatements config) pqConnectionRef registry)
   where
     config = Config.fromUpdates settings
 
 -- |
 -- Release the connection.
 release :: Connection -> IO ()
-release (Connection _ pqConnectionRef _ _) =
+release (Connection _ pqConnectionRef _) =
   mask_ $ do
     nullConnection <- LibPQ.newNullConnection
     pqConnection <- swapMVar pqConnectionRef nullConnection
@@ -60,5 +57,5 @@ release (Connection _ pqConnectionRef _ _) =
 --
 -- The access to the connection is exclusive.
 withLibPQConnection :: Connection -> (LibPQ.Connection -> IO a) -> IO a
-withLibPQConnection (Connection _ pqConnectionRef _ _) =
+withLibPQConnection (Connection _ pqConnectionRef _) =
   withMVar pqConnectionRef

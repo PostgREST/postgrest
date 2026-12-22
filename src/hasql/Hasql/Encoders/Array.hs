@@ -8,19 +8,19 @@ import Hasql.Prelude hiding (fold)
 import Hasql.PostgresTypeInfo qualified as B
 
 data Array a
-  = Array B.OID B.OID (Bool -> a -> A.Array) (a -> C.TextBuilder)
+  = Array B.OID B.OID (a -> A.Array) (a -> C.TextBuilder)
 
 {-# INLINE value #-}
-value :: B.OID -> B.OID -> (Bool -> a -> A.Encoding) -> (a -> C.TextBuilder) -> Array a
+value :: B.OID -> B.OID -> (a -> A.Encoding) -> (a -> C.TextBuilder) -> Array a
 value valueOID arrayOID encoder =
-  Array valueOID arrayOID (\params -> A.encodingArray . encoder params)
+  Array valueOID arrayOID (A.encodingArray . encoder)
 
 {-# INLINE nullableValue #-}
-nullableValue :: B.OID -> B.OID -> (Bool -> a -> A.Encoding) -> (a -> C.TextBuilder) -> Array (Maybe a)
+nullableValue :: B.OID -> B.OID -> (a -> A.Encoding) -> (a -> C.TextBuilder) -> Array (Maybe a)
 nullableValue valueOID arrayOID encoder renderer =
   let
-    maybeEncoder params =
-      maybe A.nullArray (A.encodingArray . encoder params)
+    maybeEncoder =
+      maybe A.nullArray (A.encodingArray . encoder)
     maybeRenderer =
       maybe (C.string "null") renderer
   in
@@ -30,8 +30,8 @@ nullableValue valueOID arrayOID encoder renderer =
 dimension :: (forall a. (a -> b -> a) -> a -> c -> a) -> Array b -> Array c
 dimension fold (Array valueOID arrayOID elEncoder elRenderer) =
   let
-    encoder el =
-      A.dimensionArray fold (elEncoder el)
+    encoder =
+      A.dimensionArray fold elEncoder
     renderer els =
       let folded =
             let step builder el =
