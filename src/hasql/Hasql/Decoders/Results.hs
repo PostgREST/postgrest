@@ -18,20 +18,20 @@ import Hasql.LibPq14 qualified as LibPQ
 import Hasql.Prelude qualified as Prelude
 
 newtype Results a
-  = Results (ReaderT (Bool, LibPQ.Connection) (ExceptT CommandError IO) a)
+  = Results (ReaderT LibPQ.Connection (ExceptT CommandError IO) a)
   deriving (Applicative, Functor)
 
 {-# INLINE run #-}
-run :: Results a -> LibPQ.Connection -> Bool -> IO (Either CommandError a)
-run (Results stack) conn idt =
-  runExceptT (runReaderT stack (idt, conn))
+run :: Results a -> LibPQ.Connection -> IO (Either CommandError a)
+run (Results stack) conn =
+  runExceptT (runReaderT stack conn)
 
 {-# INLINE clientError #-}
 clientError :: Results a
 clientError =
   Results
     $ ReaderT
-    $ \(_, connection) ->
+    $ \connection ->
       ExceptT
         $ fmap (Left . ClientError) (LibPQ.errorMessage connection)
 
@@ -42,11 +42,11 @@ single :: Result.Result a -> Results a
 single resultDec =
   Results
     $ ReaderT
-    $ \(integerDatetimes, connection) -> ExceptT $ do
+    $ \connection -> ExceptT $ do
       resultMaybe <- LibPQ.getResult connection
       case resultMaybe of
         Just result ->
-          first ResultError <$> Result.run resultDec integerDatetimes result
+          first ResultError <$> Result.run resultDec result
         Nothing ->
           fmap (Left . ClientError) (LibPQ.errorMessage connection)
 
@@ -54,15 +54,15 @@ single resultDec =
 dropRemainders :: Results ()
 dropRemainders =
   {-# SCC "dropRemainders" #-}
-  Results $ ReaderT $ uncurry loop
+  Results $ ReaderT loop
   where
-    loop integerDatetimes connection =
+    loop connection =
       getResultMaybe >>= Prelude.maybe (pure ()) onResult
       where
         getResultMaybe =
           lift $ LibPQ.getResult connection
         onResult result =
-          loop integerDatetimes connection <* checkErrors
+          loop connection <* checkErrors
           where
             checkErrors =
-              ExceptT (first ResultError <$> Result.run Result.noResult integerDatetimes result)
+              ExceptT (first ResultError <$> Result.run Result.noResult result)

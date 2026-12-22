@@ -30,7 +30,7 @@ run (Session impl) connection =
       runExceptT $ runReaderT impl connection
     handler =
       case connection of
-        Connection.Connection _ pqConnVar _ registry ->
+        Connection.Connection _ pqConnVar registry ->
           withMVar pqConnVar \pqConn ->
             Pq.transactionStatus pqConn >>= \case
               Pq.TransIdle -> pure ()
@@ -46,13 +46,13 @@ sql :: ByteString -> Session ()
 sql sql' =
   Session
     $ ReaderT
-    $ \(Connection.Connection _ pqConnectionRef integerDatetimes _) ->
+    $ \(Connection.Connection _ pqConnectionRef _) ->
       ExceptT
         $ fmap (first (QueryError sql' []))
         $ withMVar pqConnectionRef
         $ \pqConnection -> do
           r1 <- IO.sendNonparametricStatement pqConnection sql'
-          r2 <- IO.getResults pqConnection integerDatetimes decoder
+          r2 <- IO.getResults pqConnection decoder
           return $ r1 *> r2
   where
     decoder =
@@ -64,11 +64,11 @@ statement :: params -> Statement.Statement params result -> Session result
 statement input (Statement.Statement template (Encoders.Params paramsEncoder) (Decoders.Result decoder) preparable) =
   Session
     $ ReaderT
-    $ \(Connection.Connection usePreparedStatements pqConnectionRef integerDatetimes registry) ->
+    $ \(Connection.Connection usePreparedStatements pqConnectionRef registry) ->
       ExceptT
         $ fmap (first (QueryError template (Encoders.Params.renderReadable paramsEncoder input)))
         $ withMVar pqConnectionRef
         $ \pqConnection -> do
-          r1 <- IO.sendParametricStatement pqConnection integerDatetimes registry template paramsEncoder (usePreparedStatements && preparable) input
-          r2 <- IO.getResults pqConnection integerDatetimes decoder
+          r1 <- IO.sendParametricStatement pqConnection registry template paramsEncoder (usePreparedStatements && preparable) input
+          r2 <- IO.getResults pqConnection decoder
           return $ r1 *> r2

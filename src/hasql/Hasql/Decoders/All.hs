@@ -118,13 +118,13 @@ type role Value representational
 -- Decoder of the @BOOL@ values.
 {-# INLINEABLE bool #-}
 bool :: Value Bool
-bool = Value (Value.decoder (const A.bool))
+bool = Value (Value.decoder A.bool)
 
 -- |
 -- Decoder of the @INT4@ values.
 {-# INLINEABLE int4 #-}
 int4 :: Value Int32
-int4 = Value (Value.decoder (const A.int))
+int4 = Value (Value.decoder A.int)
 
 -- |
 -- Decoder of the @INT8@ values.
@@ -132,26 +132,26 @@ int4 = Value (Value.decoder (const A.int))
 int8 :: Value Int64
 int8 =
   {-# SCC "int8" #-}
-  Value (Value.decoder (const ({-# SCC "int8.int" #-} A.int)))
+  Value (Value.decoder ({-# SCC "int8.int" #-} A.int))
 
 -- |
 -- Decoder of the @CHAR@ values.
 -- Note that it supports Unicode values.
 {-# INLINEABLE char #-}
 char :: Value Char
-char = Value (Value.decoder (const A.char))
+char = Value (Value.decoder A.char)
 
 -- |
 -- Decoder of the @TEXT@ values.
 {-# INLINEABLE text #-}
 text :: Value Text
-text = Value (Value.decoder (const A.text_strict))
+text = Value (Value.decoder A.text_strict)
 
 -- |
 -- Decoder of the @BYTEA@ values.
 {-# INLINEABLE bytea #-}
 bytea :: Value ByteString
-bytea = Value (Value.decoder (const A.bytea_strict))
+bytea = Value (Value.decoder A.bytea_strict)
 
 -- |
 -- Lift an 'Array' decoder to a 'Value' decoder.
