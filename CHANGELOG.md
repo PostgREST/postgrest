@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. From versio
 
 ## Unreleased
 
+This new version delivers ~2.5× higher throughput while reducing median latency by ~72% according to [our benchmarks](https://github.com/PostgREST/postgrest-benchmark/pull/23).
+
 ### Changes
 
 #### Performance
