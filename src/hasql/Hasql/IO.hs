@@ -34,16 +34,6 @@ checkConnectionStatus c =
       LibPQ.ConnectionOk -> return Nothing
       _ -> fmap Just (LibPQ.errorMessage c)
 
-{-# INLINE getIntegerDatetimes #-}
-getIntegerDatetimes :: LibPQ.Connection -> IO Bool
-getIntegerDatetimes c =
-  decodeValue <$> LibPQ.parameterStatus c "integer_datetimes"
-  where
-    decodeValue =
-      \case
-        Just "on" -> True
-        _ -> False
-
 {-# INLINE initConnection #-}
 initConnection :: LibPQ.Connection -> IO ()
 initConnection c = do
@@ -51,15 +41,15 @@ initConnection c = do
   void $ LibPQ.exec c "SET client_encoding = 'UTF8';"
 
 {-# INLINE getResults #-}
-getResults :: LibPQ.Connection -> Bool -> ResultsDecoders.Results a -> IO (Either CommandError a)
-getResults connection integerDatetimes decoder =
+getResults :: LibPQ.Connection -> ResultsDecoders.Results a -> IO (Either CommandError a)
+getResults connection decoder =
   {-# SCC "getResults" #-}
   (<*) <$> get <*> dropRemainders
   where
     get =
-      ResultsDecoders.run decoder connection integerDatetimes
+      ResultsDecoders.run decoder connection
     dropRemainders =
-      ResultsDecoders.run ResultsDecoders.dropRemainders connection integerDatetimes
+      ResultsDecoders.run ResultsDecoders.dropRemainders connection
 
 {-# INLINE getPreparedStatementKey #-}
 getPreparedStatementKey
@@ -77,7 +67,7 @@ getPreparedStatementKey connection registry template oidList =
     onNewRemoteKey key =
       do
         sent <- LibPQ.sendPrepare connection key template (mfilter (not . null) (Just oidList))
-        resultsMapping <$> getResults connection undefined (resultsDecoder sent)
+        resultsMapping <$> getResults connection (resultsDecoder sent)
       where
         resultsDecoder sent =
           if sent then
@@ -102,51 +92,48 @@ checkedSend connection send =
 sendPreparedParametricStatement
   :: LibPQ.Connection
   -> PreparedStatementRegistry.PreparedStatementRegistry
-  -> Bool
   -> ByteString
   -> ParamsEncoders.Params a
   -> a
   -> IO (Either CommandError ())
-sendPreparedParametricStatement connection registry integerDatetimes template encoder input =
+sendPreparedParametricStatement connection registry template encoder input =
   runExceptT $ do
     key <- ExceptT $ getPreparedStatementKey connection registry template oidList
     ExceptT $ checkedSend connection $ LibPQ.sendQueryPrepared connection key valueAndFormatList LibPQ.Binary
   where
     (oidList, valueAndFormatList) =
-      ParamsEncoders.compilePreparedStatementData encoder integerDatetimes input
+      ParamsEncoders.compilePreparedStatementData encoder input
 
 {-# INLINE sendUnpreparedParametricStatement #-}
 sendUnpreparedParametricStatement
   :: LibPQ.Connection
-  -> Bool
   -> ByteString
   -> ParamsEncoders.Params a
   -> a
   -> IO (Either CommandError ())
-sendUnpreparedParametricStatement connection integerDatetimes template encoder input =
+sendUnpreparedParametricStatement connection template encoder input =
   checkedSend connection
     $ LibPQ.sendQueryParams
       connection
       template
-      (ParamsEncoders.compileUnpreparedStatementData encoder integerDatetimes input)
+      (ParamsEncoders.compileUnpreparedStatementData encoder input)
       LibPQ.Binary
 
 {-# INLINE sendParametricStatement #-}
 sendParametricStatement
   :: LibPQ.Connection
-  -> Bool
   -> PreparedStatementRegistry.PreparedStatementRegistry
   -> ByteString
   -> ParamsEncoders.Params a
   -> Bool
   -> a
   -> IO (Either CommandError ())
-sendParametricStatement connection integerDatetimes registry template encoder prepared params =
+sendParametricStatement connection registry template encoder prepared params =
   {-# SCC "sendParametricStatement" #-}
   if prepared then
-    sendPreparedParametricStatement connection registry integerDatetimes template encoder params
+    sendPreparedParametricStatement connection registry template encoder params
   else
-    sendUnpreparedParametricStatement connection integerDatetimes template encoder params
+    sendUnpreparedParametricStatement connection template encoder params
 
 {-# INLINE sendNonparametricStatement #-}
 sendNonparametricStatement :: LibPQ.Connection -> ByteString -> IO (Either CommandError ())

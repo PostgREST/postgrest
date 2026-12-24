@@ -14,39 +14,39 @@ renderReadable (Params _ _ _ printer) params =
   printer params
     & toList
 
-compilePreparedStatementData :: Params a -> Bool -> a -> ([A.Oid], [Maybe (ByteString, A.Format)])
-compilePreparedStatementData (Params _ columnsMetadata serializer _) integerDatetimes input =
+compilePreparedStatementData :: Params a -> a -> ([A.Oid], [Maybe (ByteString, A.Format)])
+compilePreparedStatementData (Params _ columnsMetadata serializer _) input =
   (oidList, valueAndFormatList)
   where
     (oidList, formatList) =
       columnsMetadata & toList & unzip
     valueAndFormatList =
-      serializer integerDatetimes input
+      serializer input
         & toList
         & zipWith (\format encoding -> (,format) <$> encoding) formatList
 
-compileUnpreparedStatementData :: Params a -> Bool -> a -> [Maybe (A.Oid, ByteString, A.Format)]
-compileUnpreparedStatementData (Params _ columnsMetadata serializer _) integerDatetimes input =
+compileUnpreparedStatementData :: Params a -> a -> [Maybe (A.Oid, ByteString, A.Format)]
+compileUnpreparedStatementData (Params _ columnsMetadata serializer _) input =
   zipWith
     ( \(oid, format) encoding ->
         ((,,) oid <$> encoding) <*> pure format
     )
     (toList columnsMetadata)
-    (toList (serializer integerDatetimes input))
+    (toList (serializer input))
 
 -- |
 -- Encoder of some representation of a parameters product.
 data Params a = Params
   { size :: !Int,
     columnsMetadata :: !(DList (A.Oid, A.Format)),
-    serializer :: Bool -> a -> DList (Maybe ByteString),
+    serializer :: a -> DList (Maybe ByteString),
     printer :: a -> DList Text
   }
 
 instance Contravariant Params where
   contramap fn (Params size columnsMetadata oldSerializer oldPrinter) = Params{..}
     where
-      serializer idt = oldSerializer idt . fn
+      serializer = oldSerializer . fn
       printer = oldPrinter . fn
 
 instance Divisible Params where
@@ -57,8 +57,8 @@ instance Divisible Params where
       Params
         { size = leftSize + rightSize,
           columnsMetadata = leftColumnsMetadata <> rightColumnsMetadata,
-          serializer = \idt input -> case divisor input of
-            (leftInput, rightInput) -> leftSerializer idt leftInput <> rightSerializer idt rightInput,
+          serializer = \input -> case divisor input of
+            (leftInput, rightInput) -> leftSerializer leftInput <> rightSerializer rightInput,
           printer = \input -> case divisor input of
             (leftInput, rightInput) -> leftPrinter leftInput <> rightPrinter rightInput
         }
@@ -75,7 +75,7 @@ instance Semigroup (Params a) where
     Params
       { size = leftSize + rightSize,
         columnsMetadata = leftColumnsMetadata <> rightColumnsMetadata,
-        serializer = \idt input -> leftSerializer idt input <> rightSerializer idt input,
+        serializer = \input -> leftSerializer input <> rightSerializer input,
         printer = \input -> leftPrinter input <> rightPrinter input
       }
 
@@ -87,7 +87,7 @@ value (C.Value valueOID _ serialize print) =
   Params
     { size = 1,
       columnsMetadata = pure (pqOid, format),
-      serializer = \idt -> pure . Just . B.encodingBytes . serialize idt,
+      serializer = pure . Just . B.encodingBytes . serialize,
       printer = pure . E.toText . print
     }
   where
@@ -98,7 +98,7 @@ nullableValue (C.Value valueOID _ serialize print) =
   Params
     { size = 1,
       columnsMetadata = pure (pqOid, format),
-      serializer = \idt -> pure . fmap (B.encodingBytes . serialize idt),
+      serializer = pure . fmap (B.encodingBytes . serialize),
       printer = pure . maybe "null" (E.toText . print)
     }
   where

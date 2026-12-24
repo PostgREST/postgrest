@@ -16,16 +16,16 @@ instance MonadFail Row where
   fail = error . ValueError . fromString
 
 data Env
-  = Env !LibPQ.Result !LibPQ.Row !LibPQ.Column !Bool !(IORef LibPQ.Column)
+  = Env !LibPQ.Result !LibPQ.Row !LibPQ.Column !(IORef LibPQ.Column)
 
 -- * Functions
 
 {-# INLINE run #-}
-run :: Row a -> (LibPQ.Result, LibPQ.Row, LibPQ.Column, Bool) -> IO (Either (Int, RowError) a)
-run (Row impl) (result, row, columnsAmount, integerDatetimes) =
+run :: Row a -> (LibPQ.Result, LibPQ.Row, LibPQ.Column) -> IO (Either (Int, RowError) a)
+run (Row impl) (result, row, columnsAmount) =
   do
     columnRef <- newIORef 0
-    runExceptT (runReaderT impl (Env result row columnsAmount integerDatetimes columnRef)) >>= \case
+    runExceptT (runReaderT impl (Env result row columnsAmount columnRef)) >>= \case
       Left e -> do
         LibPQ.Col col <- readIORef columnRef
         -- -1 because succ is applied before the error is returned
@@ -45,7 +45,7 @@ value valueDec =
   {-# SCC "value" #-}
   Row
     $ ReaderT
-    $ \(Env result row columnsAmount integerDatetimes columnRef) -> ExceptT $ do
+    $ \(Env result row columnsAmount columnRef) -> ExceptT $ do
       col <- readIORef columnRef
       writeIORef columnRef (succ col)
       if col < columnsAmount then do
@@ -57,7 +57,7 @@ value valueDec =
             Just value' ->
               fmap Just
                 $ first ValueError
-                $ {-# SCC "decode" #-} A.valueParser (Value.run valueDec integerDatetimes) value'
+                $ {-# SCC "decode" #-} A.valueParser (Value.run valueDec) value'
       else
         pure (Left EndOfInput)
 

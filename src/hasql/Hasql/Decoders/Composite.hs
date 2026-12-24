@@ -5,20 +5,20 @@ import PostgreSQL.Binary.Decoding qualified as A
 import Hasql.Prelude
 
 newtype Composite a
-  = Composite (ReaderT Bool A.Composite a)
+  = Composite (A.Composite a)
   deriving (Applicative, Functor)
 
 {-# INLINE run #-}
-run :: Composite a -> Bool -> A.Value a
-run (Composite imp) env =
-  A.composite (runReaderT imp env)
+run :: Composite a -> A.Value a
+run (Composite imp) =
+  A.composite imp
 
 {-# INLINE value #-}
-value :: (Bool -> A.Value a) -> Composite (Maybe a)
+value :: A.Value a -> Composite (Maybe a)
 value decoder' =
-  Composite $ ReaderT $ A.nullableValueComposite . decoder'
+  Composite $ A.nullableValueComposite decoder'
 
 {-# INLINE nonNullValue #-}
-nonNullValue :: (Bool -> A.Value a) -> Composite a
+nonNullValue :: A.Value a -> Composite a
 nonNullValue decoder' =
-  Composite $ ReaderT $ A.valueComposite . decoder'
+  Composite $ A.valueComposite decoder'
