@@ -1,5 +1,5 @@
 # When updating, update GHC version in .github/workflows/build.yaml as well.
-resolver: lts-24.72 # 2026-12-12, GHC 9.10.3
+resolver: lts-25.2 # 2026-12-22, GHC 9.12.5
 
 nix:
   packages:
@@ -10,17 +10,18 @@ nix:
     - zlib
 
 extra-deps:
-  - aeson-jsonpath-0.4.2.0
   - botan-bindings-0.3.0.0
   - botan-low-0.2.0.1
   - configurator-pg-0.2.11
+  - crypton-1.0.6
+  - crypton-asn1-encoding-0.10.0
+  - crypton-x509-1.8.0
   - fuzzyset-0.2.4
-  - http-semantics-0.4.0
-  - http2-5.4.0
+  - insert-ordered-containers-0.2.7
   - jose-jwt-botan-0.14.0
-  - warp-3.4.14
+  - swagger2-2.8.10
 
 allow-newer: true
 allow-newer-deps:
   - fuzzyset
-  - hasql
+  - swagger2
