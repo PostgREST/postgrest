@@ -124,7 +124,7 @@ jobs:
       - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
           # This must match the version in stack.yaml's resolver
-          ghc-version: 9.10.3
+          ghc-version: 9.12.5
           enable-stack: true
           stack-no-global: true
           stack-setup-ghc: true

@@ -5,13 +5,6 @@
 
 packages:
 - completed:
-    hackage: aeson-jsonpath-0.4.2.0@sha256:e582474eba0ea4cbaa21cc75355c36f1b767d240fde75cfd929a8feaf223dfa9,4235
-    pantry-tree:
-      sha256: c5992b0319ac43f179438fc1965d565b5d0e710a04355639843fb085d44f2f55
-      size: 2160
-  original:
-    hackage: aeson-jsonpath-0.4.2.0
-- completed:
     hackage: botan-bindings-0.3.0.0@sha256:29db7f3d4cfe9a032e3df274cfbceacfb8df4c882fc069ce45f8e6025729c052,3240
     pantry-tree:
       sha256: d8f92c62961d4526fe2e50580323effbb65057907b7f218aa022049c73118ba9
@@ -26,12 +19,33 @@ packages:
   original:
     hackage: botan-low-0.2.0.1
 - completed:
-    hackage: configurator-pg-0.2.11@sha256:de0c56386591e85159436b0af04a8f15a4f4e156354e99709676c2c2ee959505,2850
+    hackage: configurator-pg-0.2.11@sha256:575d49ba27699522869d5dea06bf767e41d090e3728423e9564abfcfacc3475f,2926
     pantry-tree:
-      sha256: 7b4daa4ea970335414f26b313a168cd12182b7b34ea8af2616c83d38699c4301
+      sha256: 551772b21f3dfe23d4c7f78cab7694c27ba210631db3ea6032b3639792da5119
       size: 2527
   original:
     hackage: configurator-pg-0.2.11
+- completed:
+    hackage: crypton-1.0.6@sha256:6686b3517a065530a5b10fd7b186055815d79b30b15c5eb27cb87a1794595ddd,16653
+    pantry-tree:
+      sha256: a610b645a866c77dfc947af400685930b191e681e73280466451e46448960cfe
+      size: 23412
+  original:
+    hackage: crypton-1.0.6
+- completed:
+    hackage: crypton-asn1-encoding-0.10.0@sha256:45494a1723a047a815d0d620481c1028dca28a4ea5cf2554868687da90753961,2497
+    pantry-tree:
+      sha256: c2ff6c426e6910075a971ee2801d200c8dc0f88cfcb8619534097902e6e655a8
+      size: 1011
+  original:
+    hackage: crypton-asn1-encoding-0.10.0
+- completed:
+    hackage: crypton-x509-1.8.0@sha256:cf3988532758205ca8a7af73f624dc32eaaeb9507dedf575a598efac6ca97548,2100
+    pantry-tree:
+      sha256: 0327daa3e4cff7583ca7b14f66b459fdd160a6e898b69390fac7619357370c5d
+      size: 1132
+  original:
+    hackage: crypton-x509-1.8.0
 - completed:
     hackage: fuzzyset-0.2.4@sha256:f1b6de8bf33277bf6255207541d65028f1f1ea93af5541b654c86b5674995485,1618
     pantry-tree:
@@ -40,19 +54,12 @@ packages:
   original:
     hackage: fuzzyset-0.2.4
 - completed:
-    hackage: http-semantics-0.4.0@sha256:da8a98d542b2032cc12590847179577b0208a52bb3b9aa9a07c08d27d2a1714c,1513
+    hackage: insert-ordered-containers-0.2.7@sha256:54d8e2bf9a55803c8dc65f35f4a1c8f0965e03c74ea74279bc1a375a09c3f429,2512
     pantry-tree:
-      sha256: d0e08875907c0fbff71813747fd93ce7bfd4e3d4a6b979df5c137430a9130f1d
-      size: 1188
+      sha256: 35bf4cb448705564dca38ad042623af465ea259f871c45e48850613089a580b0
+      size: 542
   original:
-    hackage: http-semantics-0.4.0
-- completed:
-    hackage: http2-5.4.0@sha256:1e9f6f5f32bfb3176136f35e041aa279bc456e81d4674ddaaeaa7c0d091be0c7,10624
-    pantry-tree:
-      sha256: 5c89815392d85d854efe75cf2279f58ff9f5e4b8fc1f83c55de93191edd128da
-      size: 44864
-  original:
-    hackage: http2-5.4.0
+    hackage: insert-ordered-containers-0.2.7
 - completed:
     hackage: jose-jwt-botan-0.14.0@sha256:218f46c9dc1af163e2bf281d02c00a1128e37d7d562d702e13ce428c22155810,4590
     pantry-tree:
@@ -61,15 +68,15 @@ packages:
   original:
     hackage: jose-jwt-botan-0.14.0
 - completed:
-    hackage: warp-3.4.14@sha256:66b82af637f79ae4d39f7373b39491067f6d059b2581cb4caf18760f1d82e686,10066
+    hackage: swagger2-2.8.10@sha256:e2cd0e2077b3f2571a3bfca2aca0ba03d10086800803d9c0b7bb895f7aad8441,4689
     pantry-tree:
-      sha256: 6db2e6d37acebd24d4e73d506481a4a2e0c53b35099756131a3852c8c8b84b45
-      size: 4175
+      sha256: 1d9fe7cb9fb7c42425a9bc4fe1bb22ebf51d7dd91c04516117c065afd2392626
+      size: 2192
   original:
-    hackage: warp-3.4.14
+    hackage: swagger2-2.8.10
 snapshots:
 - completed:
-    sha256: 3f834afadc3b7b309e5521dcc615d18bc1d11233f2ca1104ca9604508c0ccf5d
-    size: 732538
-    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/24/72.yaml
-  original: lts-24.72
+    sha256: 23ca502764e6221a9ee18f62277b244f0c1aecbe528ed14dd514c4627add249c
+    size: 849491
+    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/25/2.yaml
+  original: lts-25.2
