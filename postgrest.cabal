@@ -17,8 +17,6 @@ extra-source-files: CHANGELOG.md
 
 tested-with:
     -- cabal on Ubuntu
-  , GHC == 9.10.3
-    -- cabal on Ubuntu
     -- nix
     -- stack on MacOS, Windows
   , GHC == 9.12.5
