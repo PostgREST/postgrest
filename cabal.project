@@ -1,5 +1,5 @@
 packages: postgrest.cabal
-tests: true
+tests: True
 allow-newer:
   , botan-bindings:base
   , botan-low:base
