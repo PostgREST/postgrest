@@ -324,43 +324,41 @@ spec withConfig = withConfig baseCfg $ describe "related queries" $ do
               ]
           }
 
-    it "does not work with count=planned when disabled" $
+    it "return error when count=planned when disabled" $
       request
         methodGet
         "/projects?select=name,clients(name)&clients=not.is.null"
         [("Prefer", "count=planned")]
         ""
-        `shouldRespondWith` [json|[
-          {"name":"Windows 7", "clients":{"name":"Microsoft"}},
-          {"name":"Windows 10", "clients":{"name":"Microsoft"}},
-          {"name":"IOS", "clients":{"name":"Apple"}},
-          {"name":"OSX", "clients":{"name":"Apple"}}
-        ]|]
-          { matchStatus = 200,
+        `shouldRespondWith` [json|{
+            "code":"PGRST130",
+            "details":null,
+            "message":"count=planned preference is disabled",
+            "hint":null
+          }|]
+          { matchStatus = 400,
             matchHeaders =
               [ matchContentTypeJson,
-                matchHeaderAbsent HTTP.hPreferenceApplied,
-                "Content-Range" <:> "0-3/*"
+                matchHeaderAbsent HTTP.hPreferenceApplied
               ]
           }
 
-    it "does not work with count=estimated when disabled" $
+    it "return error when count=estimated when disabled" $
       request
         methodGet
         "/projects?select=name,clients(name)&clients=not.is.null"
         [("Prefer", "count=estimated")]
         ""
-        `shouldRespondWith` [json|[
-          {"name":"Windows 7", "clients":{"name":"Microsoft"}},
-          {"name":"Windows 10", "clients":{"name":"Microsoft"}},
-          {"name":"IOS", "clients":{"name":"Apple"}},
-          {"name":"OSX", "clients":{"name":"Apple"}}
-        ]|]
-          { matchStatus = 200,
+        `shouldRespondWith` [json|{
+            "code":"PGRST130",
+            "details":null,
+            "message":"count=estimated preference is disabled",
+            "hint":null
+          }|]
+          { matchStatus = 400,
             matchHeaders =
               [ matchContentTypeJson,
-                matchHeaderAbsent HTTP.hPreferenceApplied,
-                "Content-Range" <:> "0-3/*"
+                matchHeaderAbsent HTTP.hPreferenceApplied
               ]
           }
 
@@ -459,22 +457,18 @@ specCount withConfig = withConfig baseCfg{configDbCountAllowed = [DBCountPlanned
               ]
           }
 
-    it "does not work with count=exact when disabled" $ do
+    it "return error when count=exact is disabled" $ do
       request
         methodGet
         "/projects?select=name,clients(name)&clients=not.is.null"
         [("Prefer", "count=exact")]
         ""
-        `shouldRespondWith` [json|[
-          {"name":"Windows 7", "clients":{"name":"Microsoft"}},
-          {"name":"Windows 10", "clients":{"name":"Microsoft"}},
-          {"name":"IOS", "clients":{"name":"Apple"}},
-          {"name":"OSX", "clients":{"name":"Apple"}}
-        ]|]
-          { matchStatus = 200,
-            matchHeaders =
-              [ matchContentTypeJson,
-                matchHeaderAbsent HTTP.hPreferenceApplied,
-                "Content-Range" <:> "0-3/*"
-              ]
+        `shouldRespondWith` [json|{
+            "code":"PGRST130",
+            "details":null,
+            "message":"count=exact preference is disabled",
+            "hint":null
+          }|]
+          { matchStatus = 400,
+            matchHeaders = [matchHeaderAbsent HTTP.hPreferenceApplied]
           }

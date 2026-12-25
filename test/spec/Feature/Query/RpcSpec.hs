@@ -996,14 +996,19 @@ spec actualPgVersion withConfig = do
             { matchStatus = 200,
               matchHeaders = [matchContentTypeJson]
             }
-      it "disallowed preferences should not be set" $
+      it "return error when disallowed preferences are used" $
         request
           methodPost
           "/rpc/get_guc_value"
           [("Prefer", "count=planned")]
           [json| { "prefix": "request.headers", "name": "prefer" } |]
-          `shouldRespondWith` [json|null|]
-            { matchStatus = 200,
+          `shouldRespondWith` [json|{
+              "code":"PGRST130",
+              "details":null,
+              "message":"count=planned preference is disabled",
+              "hint":null
+            }|]
+            { matchStatus = 400,
               matchHeaders = [matchContentTypeJson]
             }
       it "duplicate preferences always chose the first value" $

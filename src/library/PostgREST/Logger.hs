@@ -212,8 +212,6 @@ observationMessages = \case
     [ "WARNING: " <> warningMsg,
       warningHints <> " in " <> "`" <> T.decodeUtf8 (requestMethod <> " " <> requestTarget) <> "`"
     ]
-  DisallowedCountWarningObs warningMsg ->
-    pure $ "WARNING: " <> warningMsg
   ConfigReadErrorObs usageErr ->
     pure $ "Failed to query database settings for the config parameters." <> jsonMessage usageErr
   QueryRoleSettingsErrorObs usageErr ->

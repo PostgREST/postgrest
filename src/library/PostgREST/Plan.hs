@@ -23,7 +23,6 @@ module PostgREST.Plan
   , InfoPlan (..)
   , CrudPlan (..)
   , legacyWarning
-  , disallowedCountWarning
   , addNullEmbedFilters
   )
 where
@@ -39,7 +38,6 @@ import Data.HashMap.Strict.InsOrd qualified as HMI
 import Data.List qualified as L
 import Data.Set qualified as S
 import Data.Text qualified as T
-import Data.Text.Encoding qualified as T
 
 import PostgREST.ApiRequest (ApiRequest (..))
 import PostgREST.ApiRequest.Preferences
@@ -76,7 +74,7 @@ import PostgREST.Catalog.Table
   , tableColumnsList
   , tablePKCols
   )
-import PostgREST.Config (AppConfig (..), dumpDbCount)
+import PostgREST.Config (AppConfig (..))
 import PostgREST.Error
   ( ApiRequestError (..)
   , Error (..)
@@ -173,14 +171,6 @@ data InfoPlan
   = RelInfoPlan Table -- info about relation
   | RoutineInfoPlan Routine -- info about function
   | SchemaInfoPlan -- info about schema cache
-
-disallowedCountWarning :: AppConfig -> Preferences -> Maybe (Text, Text)
-disallowedCountWarning AppConfig{configDbCountAllowed} preferences =
-  case disallowedCount preferences of
-    Just countPref ->
-      let allowed = T.intercalate "' or 'count=" (dumpDbCount <$> configDbCountAllowed)
-      in  Just ("The '" <> T.decodeUtf8Lenient countPref <> "' preference is not allowed and was ignored.", "Change to 'count=" <> allowed <> "' to get the count.")
-    Nothing -> Nothing
 
 legacyWarning :: AppConfig -> ActionPlan -> Maybe (Text, Text)
 legacyWarning _ (NoDb _) = Nothing

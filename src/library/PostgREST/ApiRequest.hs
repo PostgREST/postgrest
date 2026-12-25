@@ -33,7 +33,13 @@ import Data.Set qualified as S
 import Data.Text.Encoding qualified as T
 
 import PostgREST.ApiRequest.Payload (getPayload)
-import PostgREST.ApiRequest.Preferences (toHeaderValue)
+import PostgREST.ApiRequest.Preferences
+  ( PreferCount (..)
+  , PreferHandling (..)
+  , Preferences (..)
+  , invalidPrefs
+  , toHeaderValue
+  )
 import PostgREST.ApiRequest.QueryParams (QueryParams (..))
 import PostgREST.ApiRequest.Types
   ( Action (..)
@@ -119,10 +125,7 @@ userApiRequest conf req reqBody pgVer = do
   case act of
     ActDb ActSchemaRead{} -> pure () -- root doesn't apply preferences
     ActDb _ -> do
-      when (Preferences.preferHandling prefs == Just Preferences.Strict && not (null $ Preferences.invalidPrefs prefs)) $
-        Left $
-          InvalidPreferences $
-            Preferences.invalidPrefs prefs
+      throwInvalidPreferenceErrors (invalidPrefs prefs)
       -- For unpatched pg versions, we throw ApiRequestError if timezone GUC
       -- string is longer than safe limit.
       throwTzGucLengthInvalid (Preferences.preferTimezone prefs) pgVer
@@ -173,6 +176,14 @@ userApiRequest conf req reqBody pgVer = do
               | BS.length tz > maxAllowedLen && timezoneGucInvalid currPgVer ->
                   Left $ TzLengthInvalidInPgError tz
             _ -> Right ()
+
+    throwInvalidPreferenceErrors :: [ByteString] -> Either ApiRequestError ()
+    throwInvalidPreferenceErrors invalids = do
+      let
+        failWhenStrictlyHandled = preferHandling prefs == Just Strict && not (null invalids)
+        failIrrespectiveOfHandling = any (`elem` map toHeaderValue [ExactCount, PlannedCount, EstimatedCount]) invalids
+      when failIrrespectiveOfHandling $ Left $ DisabledCountPreferenceUsed invalids -- PGRST130
+      when failWhenStrictlyHandled $ Left $ InvalidPreferences invalids -- PGRST122
 
 -- | Parses the Prefer header
 userPreferences :: AppConfig -> Request -> Preferences.Preferences

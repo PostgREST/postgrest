@@ -62,7 +62,8 @@ This also works on views and :ref:`table_functions`.
 
 .. important::
 
-  Only ``exact`` is enabled by default. If you wish to make use of the others, add them to the :ref:`db-count-allowed` config.
+  * Only ``exact`` is enabled by default. If you wish to make use of the others, add them to the :ref:`db-count-allowed` config.
+  * Use of disabled preference will raise a :ref:`PGRST130 <pgrst130>` error.
 
 .. _exact_count:
 

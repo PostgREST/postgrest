@@ -46,11 +46,22 @@ spec withConfig = withConfig baseCfg $
 
       it "throws error on disallowed table counts" $ do
         request methodGet "/items" [("Prefer", "handling=strict"), ("Prefer", "count=planned")] ""
-          `shouldRespondWith` [json|{"details":"Invalid preferences: count=planned","message":"Invalid preferences given with handling=strict","code":"PGRST122","hint":null}|]
+          `shouldRespondWith` [json|{
+              "code":"PGRST130",
+              "details":null,
+              "message":"count=planned preference is disabled",
+              "hint":null
+            }|]
             { matchStatus = 400
             }
+
         request methodGet "/items" [("Prefer", "handling=strict"), ("Prefer", "count=estimated")] ""
-          `shouldRespondWith` [json|{"details":"Invalid preferences: count=estimated","message":"Invalid preferences given with handling=strict","code":"PGRST122","hint":null}|]
+          `shouldRespondWith` [json|{
+              "code":"PGRST130",
+              "details":null,
+              "message":"count=estimated preference is disabled",
+              "hint":null
+            }|]
             { matchStatus = 400
             }
 
@@ -85,8 +96,23 @@ spec withConfig = withConfig baseCfg $
               matchHeaders = [matchContentTypeJson]
             }
 
-      it "does not throw error on disallowed table counts" $ do
-        request methodGet "/items?limit=0" [("Prefer", "handling=lenient"), ("Prefer", "count=planned")] ""
-          `shouldRespondWith` 200
-        request methodGet "/items?limit=0" [("Prefer", "handling=lenient"), ("Prefer", "count=estimated")] ""
-          `shouldRespondWith` 200
+      it "throw error on disallowed count preferences irrespective of handling preference" $ do
+        request methodGet "/items?limit=0" [("Prefer", "count=planned")] ""
+          `shouldRespondWith` [json|{
+              "code":"PGRST130",
+              "details":null,
+              "message":"count=planned preference is disabled",
+              "hint":null
+            }|]
+            { matchStatus = 400
+            }
+
+        request methodGet "/items?limit=0" [("Prefer", "count=estimated")] ""
+          `shouldRespondWith` [json|{
+              "code":"PGRST130",
+              "details":null,
+              "message":"count=estimated preference is disabled",
+              "hint":null
+            }|]
+            { matchStatus = 400
+            }
