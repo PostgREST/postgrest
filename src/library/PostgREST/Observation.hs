@@ -51,7 +51,6 @@ data Observation
   | QueryObs MainQuery Status
   | SchemaCacheQueryObs [ByteString]
   | LegacyTargetNameWarningObs ByteString ByteString (Text, Text)
-  | DisallowedCountWarningObs Text
   | ConfigReadErrorObs SQL.UsageError
   | ConfigInvalidObs Text
   | ConfigSucceededObs

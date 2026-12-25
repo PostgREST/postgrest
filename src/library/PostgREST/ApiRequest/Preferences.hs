@@ -20,7 +20,6 @@ module PostgREST.ApiRequest.Preferences
   , fromHeaders
   , shouldCount
   , shouldExplainCount
-  , disallowedCount
   , prefAppliedHeader
   , toHeaderValue
   )
@@ -250,13 +249,6 @@ shouldCount prefCount =
 shouldExplainCount :: Maybe PreferCount -> Bool
 shouldExplainCount prefCount =
   prefCount == Just PlannedCount || prefCount == Just EstimatedCount
-
--- | Returns the count preference that is not present in db-count-allowed
-disallowedCount :: Preferences -> Maybe ByteString
-disallowedCount Preferences{invalidPrefs = []} = Nothing
-disallowedCount prefs =
-  find (`elem` invalidPrefs prefs) $
-    toHeaderValue <$> [ExactCount, PlannedCount, EstimatedCount]
 
 -- | Whether to commit or roll back transactions.
 data PreferTransaction

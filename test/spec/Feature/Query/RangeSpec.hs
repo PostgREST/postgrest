@@ -369,18 +369,20 @@ spec withConfig = withConfig baseCfg $ do
               }
 
     context "when count=planned" $ do
-      it "does not work when it's disabled" $ do
+      it "return error when it's disabled" $ do
         request
           methodGet
           "/items?select=id&id=gt.8"
           [("Prefer", "count=planned")]
           ""
-          `shouldRespondWith` [json|[{"id":9}, {"id":10}, {"id":11}, {"id":12}, {"id":13}, {"id":14}, {"id":15}]|]
-            { matchStatus = 200,
-              matchHeaders =
-                [ matchHeaderAbsent HTTP.hPreferenceApplied,
-                  "Content-Range" <:> "0-6/*"
-                ]
+          `shouldRespondWith` [json|{
+              "code":"PGRST130",
+              "details":null,
+              "message":"count=planned preference is disabled",
+              "hint":null
+            }|]
+            { matchStatus = 400,
+              matchHeaders = [matchHeaderAbsent HTTP.hPreferenceApplied]
             }
 
     context "with range headers" $ do
@@ -621,16 +623,18 @@ specCount withConfig = withConfig baseCfg{configDbCountAllowed = [DBCountPlanned
             }
 
     context "when count=exact" $ do
-      it "does not work when disabled" $ do
+      it "return error when disabled" $ do
         request
           methodGet
           "/items?select=id&id=gt.8"
           [("Prefer", "count=exact")]
           ""
-          `shouldRespondWith` [json|[{"id":9}, {"id":10}, {"id":11}, {"id":12}, {"id":13}, {"id":14}, {"id":15}]|]
-            { matchStatus = 200,
-              matchHeaders =
-                [ matchHeaderAbsent HTTP.hPreferenceApplied,
-                  "Content-Range" <:> "0-6/*"
-                ]
+          `shouldRespondWith` [json|{
+              "code":"PGRST130",
+              "details":null,
+              "message":"count=exact preference is disabled",
+              "hint":null
+            }|]
+            { matchStatus = 400,
+              matchHeaders = [matchHeaderAbsent HTTP.hPreferenceApplied]
             }

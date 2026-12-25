@@ -125,6 +125,7 @@ instance ErrorHeaders ApiRequestError where
   status OpenAPIDisabled = HTTP.status404
   status MaxAffectedRpcViolation = HTTP.status400
   status TzLengthInvalidInPgError{} = HTTP.status400
+  status DisabledCountPreferenceUsed{} = HTTP.status400
 
   headers _ = mempty
 
@@ -173,6 +174,7 @@ instance ErrorBody ApiRequestError where
   code NotImplemented{} = "PGRST127"
   code MaxAffectedRpcViolation = "PGRST128"
   code TzLengthInvalidInPgError{} = "PGRST129"
+  code DisabledCountPreferenceUsed{} = "PGRST130"
 
   -- MESSAGE: Text
   message (QueryParamError (QPError msg _)) = msg
@@ -200,6 +202,7 @@ instance ErrorBody ApiRequestError where
   message (NotImplemented _) = "Feature not implemented"
   message MaxAffectedRpcViolation = "Function must return SETOF or TABLE when max-affected preference is used with handling=strict"
   message (TzLengthInvalidInPgError tzGuc) = "Invalid timezone value given in 'Prefer: timezone=" <> T.decodeUtf8 tzGuc <> "'"
+  message (DisabledCountPreferenceUsed prefs) = T.decodeUtf8 (BS.intercalate ", " prefs) <> " preference is disabled"
 
   -- DETAILS: Maybe JSON.Value
   details (QueryParamError (QPError _ dets)) = Just $ JSON.String dets

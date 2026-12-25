@@ -234,7 +234,7 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   body <- liftIO $ Wai.strictRequestBody req
   pgVer <- liftIO $ AppState.getPgVersion appState
 
-  (apiReq@ApiRequest{..}, requestValues@RequestValues{..}) <- timed ctxTimer Parse $ liftEither . mapLeft Error.ApiRequestErr $ ApiRequest.userApiRequest conf req body pgVer
+  (apiReq, requestValues@RequestValues{..}) <- timed ctxTimer Parse $ liftEither . mapLeft Error.ApiRequestErr $ ApiRequest.userApiRequest conf req body pgVer
 
   -- plan execution
   (plan, mainQ, tx) <- planSession pgVer requestValues apiReq sCache
@@ -242,13 +242,11 @@ postgrestResponse appState conf@AppConfig{..} maybeSchemaCache RequestCtx{ctxTim
   -- asemble and log warnings
   let
     maybeLegacyWarning = Plan.legacyWarning conf plan
-    maybeDisallowedCountWarning = Plan.disallowedCountWarning conf iPreferences
     warningObservations =
       catMaybes
-        [ LegacyTargetNameWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeLegacyWarning, -- TODO maybe store rawQueryString in RequestValues for consistency
-          DisallowedCountWarningObs . fst <$> maybeDisallowedCountWarning
+        [ LegacyTargetNameWarningObs vMethod (vPath <> Wai.rawQueryString req) <$> maybeLegacyWarning -- TODO maybe store rawQueryString in RequestValues for consistency
         ]
-    addWarningAndVaryHeaders = Response.addWarningAndVaryHeaders prettyVersion (catMaybes [maybeLegacyWarning, maybeDisallowedCountWarning])
+    addWarningAndVaryHeaders = Response.addWarningAndVaryHeaders prettyVersion (catMaybes [maybeLegacyWarning])
   traverse_ (liftIO . observer) warningObservations
 
   -- assemble and send response

@@ -63,6 +63,7 @@ data ApiRequestError
   | OpenAPIDisabled
   | MaxAffectedRpcViolation
   | TzLengthInvalidInPgError ByteString
+  | DisabledCountPreferenceUsed [ByteString]
   deriving (Show)
 
 data QPError = QPError Text Text

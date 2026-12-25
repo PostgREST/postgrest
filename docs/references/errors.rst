@@ -275,6 +275,10 @@ Related to the HTTP request elements.
 |               |             | selected Postgres versions. See :ref:`prefer_timezone`.     |
 | PGRST129      |             |                                                             |
 +---------------+-------------+-------------------------------------------------------------+
+| .. _pgrst130: | 400         | The ``count`` preference used in request header is          |
+|               |             | disabled. See :ref:`db-count-allowed`.                      |
+| PGRST130      |             |                                                             |
++---------------+-------------+-------------------------------------------------------------+
 
 
 .. _pgrst2**:
