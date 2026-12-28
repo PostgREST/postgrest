@@ -3894,3 +3894,11 @@ create function never_uses_prepared_statements() returns bool as $$
   select count(*) = 0 from pg_catalog.pg_prepared_statements
   where statement ilike '%never_prepared%';
 $$ language sql;
+
+create or replace function test.disable_seqscan() returns void
+  language plpgsql
+  AS $$
+begin
+  execute 'set enable_seqscan = off;';
+end
+$$;
