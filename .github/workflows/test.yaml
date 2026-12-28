@@ -79,8 +79,6 @@ jobs:
         pgVersion: [pg-15, pg-16, pg-17, oriole-18, pg-18]
     name: ${{ matrix.pgVersion }}
     runs-on: ubuntu-26.04
-    # OrioleDB still fails some tests, likely due to upstream bugs.
-    continue-on-error: ${{ matrix.pgVersion == 'oriole-18' }}
     defaults:
       run:
         # Hack for enabling color output, see:
