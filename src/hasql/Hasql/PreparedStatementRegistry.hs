@@ -7,7 +7,7 @@ module Hasql.PreparedStatementRegistry
 where
 
 import ByteString.StrictBuilder qualified as B
-import Data.HashTable.IO qualified as A
+import Data.HashTable.IO qualified as HT
 
 import Hasql.Errors (CommandError)
 import Hasql.Prelude hiding (lookup, reset)
@@ -29,14 +29,14 @@ instance Hashable LocalKey where
 
 data PreparedStatementRegistry
   = PreparedStatementRegistry
-  { table :: !(A.BasicHashTable LocalKey ByteString),
+  { table :: !(HT.BasicHashTable LocalKey ByteString),
     counter :: !(IORef Word)
   }
 
 {-# INLINEABLE new #-}
 new :: IO PreparedStatementRegistry
 new =
-  PreparedStatementRegistry <$> A.new <*> newIORef 0
+  PreparedStatementRegistry <$> HT.new <*> newIORef 0
 
 {-# INLINEABLE update #-}
 update :: LocalKey -> (ByteString -> IO (Bool, a)) -> (ByteString -> IO a) -> PreparedStatementRegistry -> IO a
@@ -44,7 +44,7 @@ update localKey onNewRemoteKey onOldRemoteKey PreparedStatementRegistry{..} =
   lookup >>= maybe new' old
   where
     lookup =
-      A.lookup table localKey
+      HT.lookup table localKey
     new' =
       readIORef counter >>= onN
       where
@@ -52,7 +52,7 @@ update localKey onNewRemoteKey onOldRemoteKey PreparedStatementRegistry{..} =
           do
             (save, result) <- onNewRemoteKey remoteKey
             when save $ do
-              A.insert table localKey remoteKey
+              HT.insert table localKey remoteKey
               writeIORef counter (succ n)
             return result
           where
@@ -96,6 +96,6 @@ reset (PreparedStatementRegistry table counter) = do
   -- TODO: This is a temporary measure.
   -- We should just move to a pure implementation.
   do
-    entries <- A.toList table
-    forM_ entries \(k, _) -> A.delete table k
+    entries <- HT.toList table
+    forM_ entries \(k, _) -> HT.delete table k
   writeIORef counter 0
