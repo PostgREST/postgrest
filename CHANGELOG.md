@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. From versio
 
 ## Unreleased
 
+### Changes
+
+- Fix error when filtering a table-valued function on an embedded column by @taimoorzaeem in #5502
+
 ## [18.0] - 2026-12-25
 
 **v18** delivers ~2.5× higher throughput while reducing median latency by ~72% according to [our benchmarks](https://github.com/PostgREST/postgrest-benchmark/pull/23).

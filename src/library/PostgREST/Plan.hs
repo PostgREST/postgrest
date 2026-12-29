@@ -1193,9 +1193,9 @@ callPlan proc ApiRequest{} paramKeys readReq =
         | otherwise -> KeyParams $ specifiedParams [prm]
       prms -> KeyParams $ specifiedParams prms
 
--- | Get filter fields/column names from read plan
+-- | Get filter fields/column names from read plan root node
 getFilterFieldNames :: ReadPlanTree -> Set FieldName
-getFilterFieldNames rpt = S.fromList $ foldr (\rp names -> names <> rpToFieldNames rp) [] rpt
+getFilterFieldNames rpt = S.fromList $ rpToFieldNames $ rootLabel rpt
   where
     rpToFieldNames :: ReadPlan -> [FieldName]
     rpToFieldNames = logicTreesToFieldName . ReadPlan.where_
