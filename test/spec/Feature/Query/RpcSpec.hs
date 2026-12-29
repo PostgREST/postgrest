@@ -371,6 +371,18 @@ spec actualPgVersion withConfig = do
             { matchHeaders = [matchContentTypeJson]
             }
 
+      it "can filter embedded column" $ do
+        get "/rpc/getallprojects?select=id,project_invoices(*)&project_invoices.invoice_total=lt.200"
+          `shouldRespondWith` [json|[
+              {"id":1,"project_invoices":[{"id": 1, "project_id": 1, "invoice_total": 100}]},
+              {"id":2,"project_invoices":[]},
+              {"id":3,"project_invoices":[]},
+              {"id":4,"project_invoices":[{"id": 7, "project_id": 4, "invoice_total": 100}]},
+              {"id":5,"project_invoices":[]}
+            ]|]
+            { matchHeaders = [matchContentTypeJson]
+            }
+
       it "can limit proc results" $ do
         post "/rpc/getallprojects?id=gt.1&id=lt.5&select=id&limit=2&offset=1" [json| {} |]
           `shouldRespondWith` [json|[{"id":3},{"id":4}]|]
