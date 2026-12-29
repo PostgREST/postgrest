@@ -1,17 +1,19 @@
 module Hasql.PreparedStatementRegistry
   ( PreparedStatementRegistry
   , new
-  , update
+  , getPreparedStatementKey
   , reset
-  , LocalKey (..)
   )
 where
 
 import ByteString.StrictBuilder qualified as B
 import Data.HashTable.IO qualified as A
 
+import Hasql.Errors (CommandError)
 import Hasql.Prelude hiding (lookup, reset)
 
+import Hasql.Decoders.Result qualified as Decoders.Result
+import Hasql.Decoders.Results qualified as Decoders.Results
 import Hasql.LibPq14 qualified as Pq
 
 -- |
@@ -58,6 +60,36 @@ update localKey onNewRemoteKey onOldRemoteKey PreparedStatementRegistry{..} =
               B.builderBytes . B.asciiIntegral $ n
     old =
       onOldRemoteKey
+
+{-# INLINE getPreparedStatementKey #-}
+getPreparedStatementKey
+  :: Pq.Connection
+  -> PreparedStatementRegistry
+  -> ByteString
+  -> [Pq.Oid]
+  -> IO (Either CommandError ByteString)
+getPreparedStatementKey connection registry template oidList =
+  {-# SCC "getPreparedStatementKey" #-}
+  update localKey onNewRemoteKey onOldRemoteKey registry
+  where
+    localKey =
+      LocalKey template oidList
+    onNewRemoteKey key =
+      do
+        sent <- Pq.sendPrepare connection key template (mfilter (not . null) (Just oidList))
+        resultsMapping <$> Decoders.Results.getResults connection (resultsDecoder sent)
+      where
+        resultsDecoder sent =
+          if sent then
+            Decoders.Results.single Decoders.Result.noResult
+          else
+            Decoders.Results.clientError
+        resultsMapping =
+          \case
+            Left x -> (False, Left x)
+            Right _ -> (True, Right key)
+    onOldRemoteKey key =
+      pure (pure key)
 
 reset :: PreparedStatementRegistry -> IO ()
 reset (PreparedStatementRegistry table counter) = do

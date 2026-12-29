@@ -6,7 +6,6 @@ import Hasql.Prelude
 
 import Hasql.Connection.Config qualified as Config
 import Hasql.Connection.Setting qualified as Setting
-import Hasql.IO qualified as IO
 import Hasql.LibPq14 qualified as LibPQ
 import Hasql.PreparedStatementRegistry qualified as PreparedStatementRegistry
 
@@ -34,10 +33,10 @@ acquire
 acquire settings =
   {-# SCC "acquire" #-}
   runExceptT $ do
-    pqConnection <- lift (IO.acquireConnection (Config.connectionString config))
-    lift (IO.checkConnectionStatus pqConnection) >>= traverse_ throwError
-    lift (IO.initConnection pqConnection)
-    registry <- lift IO.acquirePreparedStatementRegistry
+    pqConnection <- lift (LibPQ.connectdb (Config.connectionString config))
+    lift (checkConnectionStatus pqConnection) >>= traverse_ throwError
+    lift (initConnection pqConnection)
+    registry <- lift PreparedStatementRegistry.new
     pqConnectionRef <- lift (newMVar pqConnection)
     pure (Connection (Config.usePreparedStatements config) pqConnectionRef registry)
   where
@@ -50,7 +49,7 @@ release (Connection _ pqConnectionRef _) =
   mask_ $ do
     nullConnection <- LibPQ.newNullConnection
     pqConnection <- swapMVar pqConnectionRef nullConnection
-    IO.releaseConnection pqConnection
+    LibPQ.finish pqConnection
 
 -- |
 -- Execute an operation on the raw @libpq@ 'LibPQ.Connection'.
@@ -59,3 +58,18 @@ release (Connection _ pqConnectionRef _) =
 withLibPQConnection :: Connection -> (LibPQ.Connection -> IO a) -> IO a
 withLibPQConnection (Connection _ pqConnectionRef _) =
   withMVar pqConnectionRef
+
+{-# INLINE checkConnectionStatus #-}
+checkConnectionStatus :: LibPQ.Connection -> IO (Maybe (Maybe ByteString))
+checkConnectionStatus c =
+  do
+    s <- LibPQ.status c
+    case s of
+      LibPQ.ConnectionOk -> return Nothing
+      _ -> fmap Just (LibPQ.errorMessage c)
+
+{-# INLINE initConnection #-}
+initConnection :: LibPQ.Connection -> IO ()
+initConnection c = do
+  void $ LibPQ.disableNoticeReporting c
+  void $ LibPQ.exec c "SET client_encoding = 'UTF8';"

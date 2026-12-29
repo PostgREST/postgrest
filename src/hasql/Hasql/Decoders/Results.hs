@@ -66,3 +66,14 @@ dropRemainders =
           where
             checkErrors =
               ExceptT (first ResultError <$> Result.run Result.noResult result)
+
+{-# INLINE getResults #-}
+getResults :: LibPQ.Connection -> Results a -> IO (Either CommandError a)
+getResults connection decoder =
+  {-# SCC "getResults" #-}
+  (<*) <$> get <*> remaining
+  where
+    get =
+      run decoder connection
+    remaining =
+      run dropRemainders connection
