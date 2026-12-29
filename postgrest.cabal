@@ -106,7 +106,6 @@ library hasql
                       Hasql.Encoders.Params
                       Hasql.Encoders.Value
                       Hasql.Errors
-                      Hasql.IO
                       Hasql.LibPq14
                       Hasql.LibPq14.Ffi
                       Hasql.LibPq14.Mappings

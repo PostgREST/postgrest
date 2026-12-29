@@ -9,7 +9,6 @@ import Hasql.Decoders.Result qualified as Decoders.Result
 import Hasql.Decoders.Results qualified as Decoders.Results
 import Hasql.Encoders.All qualified as Encoders
 import Hasql.Encoders.Params qualified as Encoders.Params
-import Hasql.IO qualified as IO
 import Hasql.LibPq14 qualified as Pq
 import Hasql.PreparedStatementRegistry qualified as PreparedStatementRegistry
 import Hasql.Statement qualified as Statement
@@ -51,8 +50,8 @@ sql sql' =
         $ fmap (first (QueryError sql' []))
         $ withMVar pqConnectionRef
         $ \pqConnection -> do
-          r1 <- IO.sendNonparametricStatement pqConnection sql'
-          r2 <- IO.getResults pqConnection decoder
+          r1 <- sendNonparametricStatement pqConnection sql'
+          r2 <- Decoders.Results.getResults pqConnection decoder
           return $ r1 *> r2
   where
     decoder =
@@ -69,6 +68,65 @@ statement input (Statement.Statement template (Encoders.Params paramsEncoder) (D
         $ fmap (first (QueryError template (Encoders.Params.renderReadable paramsEncoder input)))
         $ withMVar pqConnectionRef
         $ \pqConnection -> do
-          r1 <- IO.sendParametricStatement pqConnection registry template paramsEncoder (usePreparedStatements && preparable) input
-          r2 <- IO.getResults pqConnection decoder
+          r1 <- sendParametricStatement pqConnection registry template paramsEncoder (usePreparedStatements && preparable) input
+          r2 <- Decoders.Results.getResults pqConnection decoder
           return $ r1 *> r2
+
+{-# INLINE checkedSend #-}
+checkedSend :: Pq.Connection -> IO Bool -> IO (Either CommandError ())
+checkedSend connection send =
+  send >>= \case
+    False -> Left . ClientError <$> Pq.errorMessage connection
+    True -> pure (Right ())
+
+{-# INLINE sendPreparedParametricStatement #-}
+sendPreparedParametricStatement
+  :: Pq.Connection
+  -> PreparedStatementRegistry.PreparedStatementRegistry
+  -> ByteString
+  -> Encoders.Params.Params a
+  -> a
+  -> IO (Either CommandError ())
+sendPreparedParametricStatement connection registry template encoder input =
+  runExceptT $ do
+    key <- ExceptT $ PreparedStatementRegistry.getPreparedStatementKey connection registry template oidList
+    ExceptT $ checkedSend connection $ Pq.sendQueryPrepared connection key valueAndFormatList Pq.Binary
+  where
+    (oidList, valueAndFormatList) =
+      Encoders.Params.compilePreparedStatementData encoder input
+
+{-# INLINE sendUnpreparedParametricStatement #-}
+sendUnpreparedParametricStatement
+  :: Pq.Connection
+  -> ByteString
+  -> Encoders.Params.Params a
+  -> a
+  -> IO (Either CommandError ())
+sendUnpreparedParametricStatement connection template encoder input =
+  checkedSend connection
+    $ Pq.sendQueryParams
+      connection
+      template
+      (Encoders.Params.compileUnpreparedStatementData encoder input)
+      Pq.Binary
+
+{-# INLINE sendParametricStatement #-}
+sendParametricStatement
+  :: Pq.Connection
+  -> PreparedStatementRegistry.PreparedStatementRegistry
+  -> ByteString
+  -> Encoders.Params.Params a
+  -> Bool
+  -> a
+  -> IO (Either CommandError ())
+sendParametricStatement connection registry template encoder prepared params =
+  {-# SCC "sendParametricStatement" #-}
+  if prepared then
+    sendPreparedParametricStatement connection registry template encoder params
+  else
+    sendUnpreparedParametricStatement connection template encoder params
+
+{-# INLINE sendNonparametricStatement #-}
+sendNonparametricStatement :: Pq.Connection -> ByteString -> IO (Either CommandError ())
+sendNonparametricStatement connection query =
+  checkedSend connection $ Pq.sendQuery connection query
