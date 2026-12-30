@@ -10,7 +10,7 @@ import ByteString.StrictBuilder qualified as B
 import Data.HashTable.IO qualified as HT
 
 import Hasql.Errors (CommandError)
-import Hasql.Prelude hiding (lookup, reset)
+import Hasql.Prelude hiding (reset)
 
 import Hasql.Decoders.Result qualified as Decoders.Result
 import Hasql.Decoders.Results qualified as Decoders.Results
@@ -38,58 +38,39 @@ new :: IO PreparedStatementRegistry
 new =
   PreparedStatementRegistry <$> HT.new <*> newIORef 0
 
-{-# INLINEABLE update #-}
-update :: LocalKey -> (ByteString -> IO (Bool, a)) -> (ByteString -> IO a) -> PreparedStatementRegistry -> IO a
-update localKey onNewRemoteKey onOldRemoteKey PreparedStatementRegistry{..} =
-  lookup >>= maybe new' old
-  where
-    lookup =
-      HT.lookup table localKey
-    new' =
-      readIORef counter >>= onN
-      where
-        onN n =
-          do
-            (save, result) <- onNewRemoteKey remoteKey
-            when save $ do
-              HT.insert table localKey remoteKey
-              writeIORef counter (succ n)
-            return result
-          where
-            remoteKey =
-              B.builderBytes . B.asciiIntegral $ n
-    old =
-      onOldRemoteKey
-
 {-# INLINE getPreparedStatementKey #-}
+-- The main idea is to check if the key exists, otherwise create it.
 getPreparedStatementKey
   :: Pq.Connection
   -> PreparedStatementRegistry
   -> ByteString
   -> [Pq.Oid]
   -> IO (Either CommandError ByteString)
-getPreparedStatementKey connection registry template oidList =
+getPreparedStatementKey connection PreparedStatementRegistry{..} template oidList =
   {-# SCC "getPreparedStatementKey" #-}
-  update localKey onNewRemoteKey onOldRemoteKey registry
+  HT.lookup table localKey >>= \case
+    Just key -> pure (Right key)
+    Nothing -> do
+      n <- readIORef counter
+      let key = B.builderBytes (B.asciiIntegral n)
+      -- As documented on pg docs, PQsendPrepare just returns a confirmation of the dispatch of the async request,
+      -- PQgetResult (which getResults uses underlyingly) still needs to run to check if the prepare was successful.
+      -- https://www.postgresql.org/docs/17/libpq-async.html#LIBPQ-PQSENDPREPARE
+      sent <- Pq.sendPrepare connection key template (if null oidList then Nothing else Just oidList)
+      Decoders.Results.getResults connection (resultsDecoder sent) >>= \case
+        Left err -> pure (Left err)
+        Right () -> do
+          HT.insert table localKey key
+          writeIORef counter (succ n)
+          pure (Right key)
   where
     localKey =
       LocalKey template oidList
-    onNewRemoteKey key =
-      do
-        sent <- Pq.sendPrepare connection key template (mfilter (not . null) (Just oidList))
-        resultsMapping <$> Decoders.Results.getResults connection (resultsDecoder sent)
-      where
-        resultsDecoder sent =
-          if sent then
-            Decoders.Results.single Decoders.Result.noResult
-          else
-            Decoders.Results.clientError
-        resultsMapping =
-          \case
-            Left x -> (False, Left x)
-            Right _ -> (True, Right key)
-    onOldRemoteKey key =
-      pure (pure key)
+    resultsDecoder sent =
+      if sent then
+        Decoders.Results.single Decoders.Result.noResult
+      else
+        Decoders.Results.clientError
 
 reset :: PreparedStatementRegistry -> IO ()
 reset (PreparedStatementRegistry table counter) = do
